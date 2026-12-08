@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ANIMAL_ID, API_URL, WEB_URL, makeToken } from './fixtures.js';
 
@@ -44,6 +45,7 @@ export default async function globalSetup() {
   const web = spawn('npm', ['run', 'dev:web'], { stdio: 'ignore', detached: true });
   const pids = [api.pid, web.pid];
 
+  mkdirSync(dirname(PID_FILE), { recursive: true });
   writeFileSync(PID_FILE, JSON.stringify(pids));
 
   try {
