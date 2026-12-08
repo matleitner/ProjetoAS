@@ -2,38 +2,54 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 
 const LINKS = [
-  { href: '/', label: 'Animais (Tutor)' },
-  { href: '/consultas', label: 'Consultas' },
-  { href: '/internamentos', label: 'Internamentos' },
-  { href: '/monitorizacao', label: 'Monitorização' },
-  { href: '/passaporte-clinico', label: 'Passaporte Clínico' },
-  { href: '/boletim', label: 'Boletim / Limites' },
+  { href: '/home', label: 'Início', icon: '⌂' },
+  { href: '/', label: 'Animais (Tutor)', icon: '🐾' },
+  { href: '/consultas', label: 'Consultas', icon: '📅' },
+  { href: '/internamentos', label: 'Internamentos', icon: '🏥' },
+  { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
+  { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },
+  { href: '/boletim', label: 'Boletim / Limites', icon: '⚙' },
+  { href: '/login', label: 'Login (dev)', icon: '🔑' },
 ];
 
 export default function Layout({ children }) {
   const { pathname } = useRouter();
   return (
-    <>
-      <header className="shell-header">
-        <div className="shell-header-inner">
-          <Link href="/" className="brand" aria-label="MIAU início">
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <Link href="/home" className="brand" aria-label="MIAU início">
             <span className="brand-mark">MIAU</span>
-            <span className="brand-sub">Monitorize Internal Animals Unit</span>
           </Link>
-          <nav className="nav" aria-label="Navegação principal">
-            {LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={pathname === link.href ? 'active' : undefined}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+          <div className="brand-sub">Monitorize Internal<br />Animals Unit</div>
         </div>
-      </header>
-      {children}
-    </>
+        <nav className="side-nav" aria-label="Navegação lateral">
+          {LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link key={link.href} href={link.href} className={`side-nav-link${active ? ' active' : ''}`}>
+                <span className="side-nav-icon" aria-hidden="true">{link.icon}</span>
+                <span>{link.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="sidebar-foot">
+          <div className="sidebar-foot-box">
+            <div className="sidebar-foot-title">ProjetoAS · Grupo 22</div>
+            <div className="sidebar-foot-text">Demo académica (AS)</div>
+          </div>
+        </div>
+      </aside>
+      <div className="app-content">
+        <header className="topbar">
+          <div className="topbar-inner">
+            <span className="topbar-title">Plataforma MIAU</span>
+            <span className="topbar-meta">Cuidado veterinário com monitorização</span>
+          </div>
+        </header>
+        {children}
+      </div>
+    </div>
   );
 }

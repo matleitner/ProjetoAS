@@ -14,16 +14,80 @@ António Lima 124788
 
 link para o Jira: https://grupo22miau.atlassian.net/jira/software/projects/MIAU/boards/1?filter=&groupBy=none&atlOrigin=eyJpIjoiOWEwZjY4OWM5N2UzNDFiNTliYmNhYjY5NmUyMDk3OTAiLCJwIjoiaiJ9
 
-## Desenvolvimento (UC-01.S1)
+## Desenvolvimento
 
-Scaffold mínimo da stack ADR-001: API REST Node.js, Next.js, MySQL e Playwright.
+Stack (ADR-001): API REST Node.js, Next.js (pages), MySQL e Playwright.
 
+### Pré-requisitos
+- Node.js >= 20
+- npm (há `package-lock.json` / workspaces)
+- MySQL local (ou `mysqld` disponível para `npm run db:local`)
+
+### Arranque local
 ```bash
 npm install
-npm run db:local     # inicializa/arranca MySQL local e aplica o seed determinístico
-npm run dev:api      # http://127.0.0.1:4000
-npm run dev:web      # http://127.0.0.1:3000
-npm run test:e2e     # inclui CT-01.1
+cp .env.example .env          # opcional (existem defaults no código)
+
+# Base de dados (MySQL local + schema + seed determinístico)
+npm run db:local
+# alternativa com MySQL já a correr em 127.0.0.1:3306:
+# npm run db:setup && npm run db:reset
+
+# Aplicação (2 terminais)
+npm run dev:api               # http://127.0.0.1:4000 (API /api/v1)
+npm run dev:web               # http://127.0.0.1:3000 (Web)
 ```
 
-O contrato em `docs/api/openapi.yaml` é a única fronteira HTTP. Os clientes não acedem diretamente à base de dados (ADR-003). Em produção, configurar `MYSQL_HOST` para uma instância na UE (ADR-001).
+## Login / cookie `miau_token` (desenvolvimento)
+
+A web lê o JWT do cookie `miau_token` (definido para `http://127.0.0.1:3000`).
+O segredo por omissão é `miau-local-dev-secret` (`JWT_SECRET` no `.env`).
+
+### Opção A — página de login (dev)
+Com a web a correr, abre `http://127.0.0.1:3000/login` e escolhe um perfil.
+A página gera o JWT no browser e define o cookie (não altera a lógica do backend).
+
+### Opção B — gerar token com `node -e` e colocar no cookie
+
+Executar na raiz do repo (após `npm install`):
+
+```bash
+# Tutor Ana (TUTOR) — dona da Luna (área de animais / consultas / internamento)
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',role:'TUTOR'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Tutor Bruno (TUTOR) — dono do Milo
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',role:'TUTOR'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Veterinário Dra. Marta (VETERINARIO) — associada à Luna (monitorização/passaporte/boletim/limites)
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',role:'VETERINARIO'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Veterinário Dr. Pedro (VETERINARIO)
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',role:'VETERINARIO'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+```
+
+Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
+- Console do browser em `http://127.0.0.1:3000`:
+  ```js
+  document.cookie = "miau_token=<TOKEN>; path=/";
+  ```
+- ou DevTools → Application/Storage → Cookies → `http://127.0.0.1:3000` → `miau_token` = `<TOKEN>`.
+
+> Nota: o perfil "Seguradora" não está modelado no backend/seed atual (não há papel/permissões de seguradora). A página `/login` inclui um perfil de demonstração, mas os endpoints protegidos por papel continuarão a aplicar as regras existentes (TUTOR/VETERINARIO).
+
+## Testes E2E (Playwright)
+
+O `globalSetup` do Playwright faz `db:reset` e arranca API+web automaticamente (MySQL tem de estar acessível).
+
+```bash
+npm run test:e2e                              # todos
+npx playwright test tests/e2e/ct-01.1.spec.js # um ficheiro
+npx playwright test --headed                  # ver browser
+npx playwright test --ui                      # UI mode
+npx playwright show-report                    # relatório
+```
+
+Se o Chromium não estiver em `/snap/bin/chromium`, definir `CHROMIUM_PATH`.
+
+## Notas
+- O contrato em `docs/api/openapi.yaml` é a única fronteira HTTP. Os clientes não acedem diretamente à base de dados (ADR-003).
+- Em produção, configurar `MYSQL_HOST` para uma instância na UE (ADR-001).
