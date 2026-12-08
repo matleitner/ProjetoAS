@@ -6,7 +6,7 @@ CR-01 clarifica o CT-04.1 (UC-04.S1, capability `internamento`) já implementada
 
 **Goals:**
 - Clarificar redação do CT-04.1 (“quando disponível”, “telemetria mais recente disponível”).
-- Tornar explícito o cenário “sem telemetria disponível”.
+- (Descartado) Cenário “sem telemetria disponível”: incoerente com o simulador IoT que garante leituras.
 - Alinhar OpenAPI (redação + nulabilidade de `telemetriaMaisRecente`) e planejar cobertura E2E.
 
 **Non-Goals:**
@@ -17,12 +17,12 @@ CR-01 clarifica o CT-04.1 (UC-04.S1, capability `internamento`) já implementada
 
 - **D1: Redação apenas.** Não há mudança funcional; código atual já compatível.
 - **D2: Contrato explícito.** Marcar `telemetriaMaisRecente` como nullable no OpenAPI para refletir comportamento real (sem alterar runtime).
-- **D3: Teste dedicado para ausência de telemetria.** Manter CT-04.1 happy-path; adicionar caso E2E separado para “sem telemetria disponível” (fixture/seed ou setup controlado).
+- **D3: Sem teste de ausência de telemetria.** Estado não alcançável sem mudança de lógica (simulador garante leituras); manter CT-04.1 happy-path.
 
 ## Risks / Trade-offs
 
-- [Ambiguidade residual sobre “recente”] → Mitigação: definir como “última leitura disponível na fonte de telemetria; ausência => null/indisponível” (nota na spec/proposal).
-- [Teste novo pode exigir fixture] → Mitigação: tarefa explícita para preparar dados sem leituras.
+- [Ambiguidade residual sobre “recente”] → Mitigação: redação “mais recente disponível” no spec/contrato; na prática o simulador garante leitura.
+- [Teste novo pode exigir fixture] → N/A (cenário removido).
 
 ## Migration Plan
 

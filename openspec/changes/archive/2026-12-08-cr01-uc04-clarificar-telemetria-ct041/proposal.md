@@ -7,9 +7,10 @@ CR-01 (alteração a capability já arquivada/implementada: `internamento`, UC-0
 - Clarificar o texto do CT-04.1 (UC-04.S1) no requisito `UC-04 Estado de internamento`:
   - “previsão de alta (se disponível)” → “previsão de alta (quando disponível)”
   - “incluindo a telemetria mais recente” → “incluindo a telemetria mais recente disponível”
-- Adicionar cenário explícito para o caso “sem telemetria disponível” (Given/When/Then), descrevendo o comportamento já existente.
-- Alinhar documentação de contrato (`docs/api/openapi.yaml`) se aplicável (redação; e explicitar `nullable: true` para `telemetriaMaisRecente` no schema `Internamento`, coerente com o comportamento atual).
-- Adicionar/ajustar teste E2E para cobrir o cenário sem telemetria disponível (sem quebrar o CT-04.1 existente).
+- Alinhar documentação de contrato (`docs/api/openapi.yaml`) (redação; e explicitar `nullable: true` para `telemetriaMaisRecente` no schema `Internamento`, coerente com o comportamento atual).
+- Manter `tests/e2e/ct-04.1.spec.js` (happy path) verde.
+
+Nota: foi considerado um cenário “sem telemetria disponível”, mas removido por coerência com o simulador IoT atual (`garantirSerieSimulada` garante leituras quando não existem).
 
 ## Capabilities
 

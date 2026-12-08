@@ -633,9 +633,10 @@ paths:
         - internamento
       summary: Consultar o estado e a evolução do internamento do animal
       description: >-
-        Consulta o estado atual, a equipa responsável, a previsão de alta (se
-        disponível), a telemetria mais recente e a evolução do internamento de
-        um animal associado à conta do tutor autenticado (UC-04.S1, CT-04.1).
+        Consulta o estado atual, a equipa responsável, a previsão de alta (quando
+        disponível), a telemetria mais recente disponível e a evolução do
+        internamento de um animal associado à conta do tutor autenticado
+        (UC-04.S1, CT-04.1).
       operationId: consultarEstadoInternamentoAnimal
       security:
         - bearerAuth: []
@@ -940,7 +941,10 @@ components:
             observacoes:
               type: string
         telemetriaMaisRecente:
-          $ref: '#/components/schemas/Telemetria'
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Telemetria'
+          description: Leitura de telemetria mais recente disponível; null quando não existem leituras.
         evolucao:
           type: array
           description: Registos de evolução do internamento.
