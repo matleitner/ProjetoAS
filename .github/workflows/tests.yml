@@ -1,0 +1,110 @@
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-build:
+    name: lint-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Build
+        run: npm run build:web
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: miau
+      MYSQL_PASSWORD: miau
+      MYSQL_DATABASE: miau
+      MYSQL_REGION: eu
+      MYSQL_ROOT_USER: root
+      MYSQL_ROOT_PASSWORD: root
+      API_PORT: "4000"
+      API_BASE_URL: http://127.0.0.1:4000
+      WEB_BASE_URL: http://127.0.0.1:3000
+      WEB_ORIGIN: http://127.0.0.1:3000
+      JWT_SECRET: miau-local-dev-secret
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Resolve Chromium path for Playwright config
+        run: |
+          CHROME_PATH=$(find "$HOME/.cache/ms-playwright" -type f \( -name 'chrome-headless-shell' -o -name 'chrome' \) | head -n 1)
+          if [ -z "$CHROME_PATH" ]; then
+            echo "Chromium executable not found in Playwright cache" >&2
+            exit 1
+          fi
+          echo "CHROMIUM_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
+
+      - name: Prepare database
+        run: npm run db:setup
+
+      - name: Run E2E tests
+        run: npx playwright test --reporter=list,html
+
+      - name: Upload Playwright report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn

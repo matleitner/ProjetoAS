@@ -84,6 +84,23 @@ export async function findClinicalHistory(animalId) {
   return { records: rows };
 }
 
+export async function insertClinicalRecord({ animalId, type, date, description, veterinarian }) {
+  const id = randomUUID();
+  const recordedAt = date.replace('T', ' ').replace('Z', '');
+  await getPool().execute(
+    `INSERT INTO clinical_records (id, animal_id, type, recorded_at, description, veterinarian)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, animalId, type, recordedAt, description ?? null, veterinarian ?? null],
+  );
+  return {
+    id,
+    type,
+    date,
+    description: description ?? '',
+    veterinarian: veterinarian ?? '',
+  };
+}
+
 const SLOT_DATE_FORMAT = "%Y-%m-%dT%H:%i:%sZ";
 
 function toConsulta(row) {
@@ -372,4 +389,69 @@ export async function findEvolucaoInternamento(animalId) {
     estado: row.estado,
     descricao: row.descricao ?? undefined,
   }));
+}
+
+export async function findLimitesAlerta(animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT parameter, min_value, max_value, unit,
+            DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%sZ') AS updated_at
+       FROM limites_alerta
+      WHERE animal_id = ?
+      ORDER BY parameter ASC`,
+    [animalId],
+  );
+
+  return rows.map((row) => ({
+    parameter: row.parameter,
+    min: row.min_value === null ? null : Number(row.min_value),
+    max: row.max_value === null ? null : Number(row.max_value),
+    unit: row.unit ?? undefined,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function replaceLimitesAlerta(animalId, limites) {
+  const pool = getPool();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('DELETE FROM limites_alerta WHERE animal_id = ?', [animalId]);
+    for (const limite of limites) {
+      await conn.execute(
+        `INSERT INTO limites_alerta (animal_id, parameter, min_value, max_value, unit)
+         VALUES (?, ?, ?, ?, ?)`,
+        [animalId, limite.parameter, limite.min ?? null, limite.max ?? null, limite.unit ?? null],
+      );
+    }
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+
+  return findLimitesAlerta(animalId);
+}
+
+export async function findTutorByAnimalId(animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT t.id, t.name
+     FROM tutors t
+     JOIN tutor_animals ta ON ta.tutor_id = t.id
+     WHERE ta.animal_id = ?
+     LIMIT 1`,
+    [animalId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function insertBoletim({ animalId, tutorId, dataBoletim, estado, resumo }) {
+  const id = randomUUID();
+  await getPool().execute(
+    `INSERT INTO boletins (id, animal_id, tutor_id, data_boletim, estado, resumo)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, animalId, tutorId, dataBoletim, estado, JSON.stringify(resumo ?? {})],
+  );
+  return { id, animalId, tutorId, dataBoletim, estado, resumo };
 }

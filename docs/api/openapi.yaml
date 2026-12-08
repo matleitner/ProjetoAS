@@ -138,6 +138,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/animais/{animalId}/passaporte-clinico:
+    post:
+      tags:
+        - animais
+      summary: Registar entrada no passaporte clínico do animal
+      description: >-
+        Regista uma nova entrada no passaporte clínico digital de um animal
+        (UC-06.S1, CT-06.1, BR-01, BR-03). Apenas médicos veterinários autenticados.
+      operationId: createPassaporteClinicoEntry
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: animalId
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PassaporteEntryRequest'
+      responses:
+        '201':
+          description: Entrada criada no passaporte clínico.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalRecord'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não VETERINARIO ou sem associação).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/consultas:
     get:
       tags:
@@ -489,6 +552,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/animais/{id}/internamento/boletins:
+    post:
+      tags:
+        - internamento
+      summary: Enviar boletim diário de internamento
+      description: >-
+        Gera e envia ao tutor o boletim diário do animal internado com estado,
+        evolução e parâmetros do dia (UC-07.S1, CT-07.1, BR-01, BR-03).
+      operationId: enviarBoletimDiario
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoletimRequest'
+      responses:
+        '201':
+          description: Boletim gerado e enviado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoletimResponse'
+        '202':
+          description: Boletim gerado mas envio pendente/reenviável.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoletimResponse'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal ou internamento não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflito (sem internamento ativo / sem contacto do tutor).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais/{id}/internamento:
     get:
       tags:
@@ -635,6 +773,27 @@ components:
           type: string
         veterinarian:
           type: string
+    PassaporteEntryRequest:
+      type: object
+      required:
+        - type
+        - date
+        - description
+      properties:
+        type:
+          type: string
+          enum: [consultation, exam, record, vaccine, treatment, observation]
+          description: Tipo de entrada clínica.
+        date:
+          type: string
+          format: date-time
+          description: Data/hora do registo.
+        description:
+          type: string
+          description: Descrição da entrada.
+        veterinarian:
+          type: string
+          description: Nome/identificação do médico veterinário (opcional; pode ser inferido do token).
     ClinicalHistory:
       type: object
       properties:
@@ -843,6 +1002,43 @@ components:
           description: Estado do internamento após o registo.
         descricao:
           type: string
+    BoletimRequest:
+      type: object
+      properties:
+        dataBoletim:
+          type: string
+          format: date
+          description: Data do boletim diário.
+        notas:
+          type: string
+          description: Notas adicionais do médico.
+    BoletimResponse:
+      type: object
+      required:
+        - boletimId
+        - animalId
+        - tutorId
+        - dataBoletim
+        - status
+      properties:
+        boletimId:
+          type: string
+          format: uuid
+        animalId:
+          type: string
+          format: uuid
+        tutorId:
+          type: string
+          format: uuid
+        dataBoletim:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [ENVIADO, PENDENTE]
+        resumo:
+          type: object
+          additionalProperties: true
     LimiteParametro:
       type: object
       required:

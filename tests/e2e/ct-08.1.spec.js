@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { ANIMAL_ID, API_URL, makeVetToken } from './fixtures.js';
 
 // UC-08.S1 / CT-08.1 — @pending (implementação API/BD/UI pendente)
-test.fixme('CT-08.1 Configuração bem-sucedida de limites', async ({ request }) => {
+test('CT-08.1 Configuração bem-sucedida de limites', async ({ request }) => {
   // Given: médico veterinário autenticado e animal internado existente com permissão
   const token = makeVetToken();
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };

@@ -1,11 +1,17 @@
 DROP TABLE IF EXISTS evolucao_internamento;
+DROP TABLE IF EXISTS boletins;
+DROP TABLE IF EXISTS limites_alerta;
 DROP TABLE IF EXISTS alertas;
 DROP TABLE IF EXISTS leituras_telemetria;
 DROP TABLE IF EXISTS veterinario_animais;
 DROP TABLE IF EXISTS internamentos;
 DROP TABLE IF EXISTS consultas;
+DROP TABLE IF EXISTS clinical_records;
+DROP TABLE IF EXISTS tutor_animals;
 DROP TABLE IF EXISTS disponibilidades;
 DROP TABLE IF EXISTS veterinarios;
+DROP TABLE IF EXISTS animals;
+DROP TABLE IF EXISTS tutors;
 
 CREATE TABLE IF NOT EXISTS tutors (
   id CHAR(36) NOT NULL PRIMARY KEY,
@@ -34,7 +40,7 @@ CREATE TABLE IF NOT EXISTS tutor_animals (
 CREATE TABLE IF NOT EXISTS clinical_records (
   id CHAR(36) NOT NULL PRIMARY KEY,
   animal_id CHAR(36) NOT NULL,
-  type ENUM('consultation', 'exam', 'record') NOT NULL,
+  type ENUM('consultation', 'exam', 'record', 'vaccine', 'treatment', 'observation') NOT NULL,
   recorded_at DATETIME NOT NULL,
   description TEXT NULL,
   veterinarian VARCHAR(120) NULL,
@@ -125,4 +131,27 @@ CREATE TABLE IF NOT EXISTS evolucao_internamento (
   descricao TEXT NULL,
   CONSTRAINT fk_evolucao_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
   UNIQUE KEY uq_evolucao_animal_registo (animal_id, registado_em)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS limites_alerta (
+  animal_id CHAR(36) NOT NULL,
+  parameter VARCHAR(40) NOT NULL,
+  min_value DECIMAL(10,2) NULL,
+  max_value DECIMAL(10,2) NULL,
+  unit VARCHAR(20) NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (animal_id, parameter),
+  CONSTRAINT fk_limites_alerta_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS boletins (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  animal_id CHAR(36) NOT NULL,
+  tutor_id CHAR(36) NOT NULL,
+  data_boletim DATE NOT NULL,
+  estado VARCHAR(20) NOT NULL,
+  resumo JSON NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_boletins_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_boletins_tutor FOREIGN KEY (tutor_id) REFERENCES tutors(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

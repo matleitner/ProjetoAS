@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
 const ANIMAL_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -56,6 +58,53 @@ export async function getServerSideProps({ req }) {
   } catch (error) {
     return { props: { serie: null, alertas: null, error: error.message } };
   }
+}
+
+function LimitesAlertaForm() {
+  const [maxTemp, setMaxTemp] = useState('39.0');
+  const [status, setStatus] = useState(null);
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    setStatus('A guardar...');
+    try {
+      const token = document.cookie
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('miau_token='))
+        ?.slice('miau_token='.length);
+      const res = await fetch(`${API_BASE_URL}/api/v1/animais/${ANIMAL_ID}/limites-alerta`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${decodeURIComponent(token ?? '')}` },
+        body: JSON.stringify({
+          limites: [
+            { parameter: 'TEMPERATURE', min: 35.0, max: Number(maxTemp), unit: 'C' },
+            { parameter: 'HEART_RATE', min: 60, max: 160, unit: 'bpm' },
+            { parameter: 'RESPIRATORY_RATE', min: 10, max: 40, unit: 'rpm' },
+          ],
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.message || 'Erro ao guardar limites.');
+      setStatus('Limites guardados.');
+    } catch (err) {
+      setStatus(err.message);
+    }
+  }
+
+  return (
+    <section aria-labelledby="limites-alerta">
+      <h2 id="limites-alerta">Limites de alerta</h2>
+      <form onSubmit={onSubmit}>
+        <label>
+          Temperatura máx. (°C)
+          <input name="maxTemp" value={maxTemp} onChange={(e) => setMaxTemp(e.target.value)} />
+        </label>
+        <button type="submit">Guardar limites</button>
+      </form>
+      {status && <p data-testid="limites-status">{status}</p>}
+    </section>
+  );
 }
 
 export default function MonitorizacaoPage({ serie, alertas, error }) {
@@ -129,6 +178,8 @@ export default function MonitorizacaoPage({ serie, alertas, error }) {
           </tbody>
         </table>
       </section>
+
+      <LimitesAlertaForm />
     </main>
   );
 }

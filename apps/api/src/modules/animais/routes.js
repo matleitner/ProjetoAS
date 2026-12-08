@@ -15,7 +15,7 @@ export function corsHeaders() {
   return {
     'access-control-allow-origin': config.webOrigin,
     'access-control-allow-headers': 'authorization, content-type',
-    'access-control-allow-methods': 'GET, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
   };
 }
 

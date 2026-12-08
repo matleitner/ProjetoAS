@@ -16,10 +16,10 @@
 
 ## 4. Implementação (após aprovação)
 
-- [ ] 4.1 Implementar persistência MySQL (tabela limites por animal/parâmetro) e seed/dados de teste; verificar migração/reset.
-- [ ] 4.2 Implementar API Node.js (GET/PUT) com auth VETERINARIO; verificar 200/401/403/404.
-- [ ] 4.3 Implementar UI Next.js para configuração de limites; verificar fluxo CT-08.1.
-- [ ] 4.4 Integrar UC-03.S2 para consumir limites configurados (fallback default); verificar CT-03.2 mantém comportamento.
+- [x] 4.1 Implementar persistência MySQL (tabela limites por animal/parâmetro) e seed/dados de teste; verificar migração/reset.
+- [x] 4.2 Implementar API Node.js (GET/PUT) com auth VETERINARIO; verificar 200/401/403/404.
+- [x] 4.3 Implementar UI Next.js para configuração de limites; verificar fluxo CT-08.1.
+- [x] 4.4 Integrar UC-03.S2 para consumir limites configurados (fallback default); verificar CT-03.2 mantém comportamento.
 
 ## 5. Teste automático do slice
 
