@@ -377,6 +377,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/animais/{id}/limites-alerta:
+    get:
+      tags:
+        - monitorizacao
+      summary: Consultar limites de alerta clínico do animal
+      description: >-
+        Consulta os limites (min/max) de alerta clínico configurados por parâmetro vital
+        para o animal (UC-08.S1, BR-03, BR-04).
+      operationId: consultarLimitesAlertaAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Configuração de limites de alerta do animal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LimitesAlerta'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não VETERINARIO ou sem associação).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - monitorizacao
+      summary: Configurar limites de alerta clínico do animal
+      description: >-
+        Define ou altera os limites (min/max) de alerta clínico por parâmetro vital para o
+        animal internado (UC-08.S1, CT-08.1, BR-03, BR-04). Apenas médicos veterinários.
+      operationId: configurarLimitesAlertaAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LimitesAlertaUpdate'
+      responses:
+        '200':
+          description: Configuração de limites atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LimitesAlerta'
+        '400':
+          description: Pedido inválido (limites inválidos).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não VETERINARIO).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais/{id}/internamento:
     get:
       tags:
@@ -731,3 +843,53 @@ components:
           description: Estado do internamento após o registo.
         descricao:
           type: string
+    LimiteParametro:
+      type: object
+      required:
+        - parameter
+        - min
+        - max
+      properties:
+        parameter:
+          type: string
+          description: Parâmetro vital monitorizado.
+          enum:
+            - TEMPERATURE
+            - HEART_RATE
+            - RESPIRATORY_RATE
+        min:
+          type: number
+          description: Limite mínimo aceitável.
+        max:
+          type: number
+          description: Limite máximo aceitável.
+        unit:
+          type: string
+          description: Unidade do parâmetro (opcional).
+    LimitesAlerta:
+      type: object
+      required:
+        - animalId
+        - limites
+      properties:
+        animalId:
+          type: string
+          format: uuid
+        limites:
+          type: array
+          items:
+            $ref: '#/components/schemas/LimiteParametro'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Data/hora da última atualização da configuração.
+    LimitesAlertaUpdate:
+      type: object
+      required:
+        - limites
+      properties:
+        limites:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LimiteParametro'
