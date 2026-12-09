@@ -1,30 +1,35 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { ROLE_LABEL, useSessionRole, visibleFor } from '../lib/sessao.js';
 
+// roles: perfis que veem o link (sem roles = todos).
 const LINKS = [
   { href: '/home', label: 'Início', icon: '⌂' },
-  { href: '/', label: 'Animais (Tutor)', icon: '🐾' },
-  { href: '/consultas', label: 'Consultas', icon: '📅' },
-  { href: '/internamentos', label: 'Internamentos', icon: '🏥' },
+  { href: '/', label: 'Animais', icon: '🐾' },
+  { href: '/consultas', label: 'Marcar consulta', icon: '📅', roles: ['TUTOR'] },
+  { href: '/agenda', label: 'Agenda', icon: '🗓', roles: ['VETERINARIO'] },
+  { href: '/internamentos', label: 'Internamentos', icon: '🏥', roles: ['TUTOR'] },
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
   { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },
-  { href: '/boletim', label: 'Boletim / Limites', icon: '⚙' },
+  { href: '/boletim', label: 'Boletim diário', icon: '✉', roles: ['VETERINARIO'] },
   { href: '/login', label: 'Login (dev)', icon: '🔑' },
 ];
 
 export default function Layout({ children }) {
   const { pathname } = useRouter();
+  const role = useSessionRole();
+  const links = visibleFor(LINKS, role);
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
           <Link href="/home" className="brand" aria-label="MIAU início">
-            <span className="brand-mark">MIAU</span>
+            <img src="/miau-logo.png" alt="MIAU" className="brand-logo" width="519" height="232" />
           </Link>
           <div className="brand-sub">Monitorize Internal<br />Animals Unit</div>
         </div>
         <nav className="side-nav" aria-label="Navegação lateral">
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active = pathname === link.href;
             return (
               <Link key={link.href} href={link.href} className={`side-nav-link${active ? ' active' : ''}`}>
@@ -45,7 +50,9 @@ export default function Layout({ children }) {
         <header className="topbar">
           <div className="topbar-inner">
             <span className="topbar-title">Plataforma MIAU</span>
-            <span className="topbar-meta">Cuidado veterinário com monitorização</span>
+            <span className="topbar-meta">
+              {role ? <>Sessão: <span className="badge">{ROLE_LABEL[role]}</span></> : 'Cuidado veterinário com monitorização'}
+            </span>
           </div>
         </header>
         {children}

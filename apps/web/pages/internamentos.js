@@ -1,122 +1,162 @@
-const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
-const ANIMAL_ID = '11111111-1111-4111-8111-111111111111';
-const ANIMAIS = [
-  { id: ANIMAL_ID, name: 'Luna' },
-  { id: '22222222-2222-4222-8222-222222222222', name: 'Milo' },
-];
+import Link from 'next/link';
+import { fetchAnimais, fetchApi, pickAnimal, readCookie } from '../lib/animais.js';
+import { formatDataHora } from '../lib/datas.js';
 
-function readCookie(cookieHeader, name) {
-  if (!cookieHeader) return null;
-  const entry = cookieHeader
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-
-  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
-}
+const ESTADOS = {
+  internado: { label: 'Internado', tom: 'warn' },
+  alta: { label: 'Alta', tom: 'ok' },
+};
 
 export async function getServerSideProps({ req, query }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
-  const animalId = typeof query.animalId === 'string' ? query.animalId : ANIMAL_ID;
+  const requestedId = typeof query.animalId === 'string' ? query.animalId : null;
+  const vazio = { animais: [], animalId: null, internamento: null, naoInternado: false };
 
   if (!token) {
-    return {
-      props: {
-        animalId,
-        internamento: null,
-        error: 'Sessão não autenticada: é necessário o token JWT de tutor.',
-      },
-    };
+    return { props: { ...vazio, error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
   }
 
+  let animais = [];
+  let animalId = null;
   try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/v1/animais/${encodeURIComponent(animalId)}/internamento`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' },
-    );
-
-    if (!response.ok) {
-      let message = `A API devolveu ${response.status} para /api/v1/animais/${animalId}/internamento.`;
-      try {
-        const body = await response.json();
-        if (typeof body?.message === 'string' && body.message) {
-          message = body.message;
-        }
-      } catch {
-        // Mantém a mensagem genérica quando o corpo não é JSON.
-      }
-      throw new Error(message);
+    animais = await fetchAnimais(token);
+    animalId = pickAnimal(animais, requestedId)?.id ?? null;
+    if (!animalId) {
+      return { props: { ...vazio, animais, error: 'Não existem animais associados a esta conta.' } };
     }
 
-    return { props: { animalId, internamento: await response.json(), error: null } };
+    const internamento = await fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/internamento`, token);
+    return { props: { animais, animalId, internamento, naoInternado: false, error: null } };
   } catch (error) {
-    return { props: { animalId, internamento: null, error: error.message } };
+    // 404: o animal existe e é do tutor, só não tem internamento — não é um erro.
+    if (error.status === 404 && animalId) {
+      return { props: { animais, animalId, internamento: null, naoInternado: true, error: null } };
+    }
+    return { props: { ...vazio, animais, animalId, error: error.message } };
   }
 }
 
-export default function InternamentosPage({ animalId, internamento, error }) {
+function SinalVital({ testId, label, valor, unidade }) {
+  return (
+    <div className="stat vital">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" data-testid={testId}>{valor} <span className="vital-unit">{unidade}</span></div>
+    </div>
+  );
+}
+
+export default function InternamentosPage({ animais, animalId, internamento, naoInternado, error }) {
+  const animal = animais.find((item) => item.id === animalId);
+  const estado = internamento ? (ESTADOS[internamento.estadoAtual] ?? { label: internamento.estadoAtual, tom: 'neutral' }) : null;
+  const telemetria = internamento?.telemetriaMaisRecente;
+  const evolucao = internamento ? [...internamento.evolucao].reverse() : [];
+
   return (
     <main>
-      <h1>MIAU — Internamentos</h1>
+      <div className="page-intro">
+        <h1>MIAU — Internamentos</h1>
+        <p>Acompanhe o estado do seu animal durante o internamento: sinais vitais, equipa responsável e evolução.</p>
+      </div>
 
-      <form method="get">
-        <label htmlFor="animal">Animal internado</label>
-        <select id="animal" name="animalId" defaultValue={animalId}>
-          {ANIMAIS.map((animal) => (
-            <option key={animal.id} value={animal.id}>{animal.name}</option>
-          ))}
-        </select>
-        <button type="submit">Consultar internamento</button>
-      </form>
+      {animais.length > 0 && (
+        <form method="get" className="card">
+          <label htmlFor="animal">Animal</label>
+          <div className="inline-form">
+            <select id="animal" name="animalId" defaultValue={animalId}>
+              {animais.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+            <button type="submit">Consultar internamento</button>
+          </div>
+        </form>
+      )}
 
       {error && <p role="alert">{error}</p>}
 
-      {internamento && (
-        <section aria-labelledby="estado-internamento">
-          <h2 id="estado-internamento">Estado do internamento</h2>
-          <dl>
-            <dt>Estado atual</dt>
-            <dd data-testid="estado-atual">{internamento.estadoAtual}</dd>
-            <dt>Equipa responsável</dt>
-            <dd data-testid="responsavel">{internamento.responsavel ?? 'Não informado'}</dd>
-            <dt>Previsão de alta</dt>
-            <dd data-testid="previsao-alta">
-              {internamento.previsaoAlta
-                ? `${internamento.previsaoAlta.previstaPara}${internamento.previsaoAlta.observacoes ? ` — ${internamento.previsaoAlta.observacoes}` : ''}`
-                : 'Não disponível'}
-            </dd>
-          </dl>
+      {naoInternado && (
+        <section className="card empty-state">
+          <div className="empty-state-icon" aria-hidden="true">🏡</div>
+          <h2>{animal?.name ?? 'Este animal'} não está internado</h2>
+          <p className="meta">Não há nenhum internamento ativo. Se precisar, pode marcar uma consulta.</p>
+          <Link className="btn" href="/consultas">Marcar consulta</Link>
+        </section>
+      )}
 
-          <section aria-labelledby="telemetria-recente" data-testid="telemetria-recente">
-            <h3 id="telemetria-recente">Telemetria mais recente</h3>
-            {internamento.telemetriaMaisRecente ? (
-              <dl>
-                <dt>Recolhida em</dt>
-                <dd data-testid="telemetria-recolhida-em">{internamento.telemetriaMaisRecente.recolhidaEm}</dd>
-                <dt>Temperatura</dt>
-                <dd data-testid="telemetria-temperatura">{internamento.telemetriaMaisRecente.temperatura} °C</dd>
-                <dt>Frequência cardíaca</dt>
-                <dd data-testid="telemetria-fc">{internamento.telemetriaMaisRecente.frequenciaCardiaca} bpm</dd>
-                <dt>Frequência respiratória</dt>
-                <dd data-testid="telemetria-fr">{internamento.telemetriaMaisRecente.frequenciaRespiratoria} rpm</dd>
-              </dl>
+      {internamento && (
+        <>
+          <section className="card stay-hero" aria-labelledby="estado-internamento">
+            <div className="stay-hero-main">
+              <div className="passport-avatar" aria-hidden="true">{animal?.species === 'Felino' ? '🐱' : '🐶'}</div>
+              <div>
+                <p className="meta" style={{ marginBottom: 2 }}>Internamento de</p>
+                <h2 id="estado-internamento" className="stay-name">{animal?.name}</h2>
+                <span className={`status-pill status-${estado.tom}`}>
+                  <span className="status-dot" aria-hidden="true" />
+                  <span data-testid="estado-atual" className="status-text">{internamento.estadoAtual}</span>
+                </span>
+              </div>
+            </div>
+            <dl className="stay-facts">
+              <div>
+                <dt>Equipa responsável</dt>
+                <dd data-testid="responsavel">{internamento.responsavel ?? 'Não informado'}</dd>
+              </div>
+              <div>
+                <dt>Previsão de alta</dt>
+                <dd data-testid="previsao-alta">
+                  {internamento.previsaoAlta ? (
+                    <>
+                      <time dateTime={internamento.previsaoAlta.previstaPara}>{formatDataHora(internamento.previsaoAlta.previstaPara)}</time>
+                      {internamento.previsaoAlta.observacoes && (
+                        <span className="meta stay-note">{internamento.previsaoAlta.observacoes}</span>
+                      )}
+                    </>
+                  ) : 'Ainda sem previsão'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="card" aria-labelledby="telemetria-recente" data-testid="telemetria-recente">
+            <div className="section-row">
+              <h2 id="telemetria-recente" style={{ margin: 0 }}>Sinais vitais</h2>
+              {telemetria && (
+                <span className="meta" data-testid="telemetria-recolhida-em">
+                  Última leitura: <time dateTime={telemetria.recolhidaEm}>{formatDataHora(telemetria.recolhidaEm)}</time>
+                </span>
+              )}
+            </div>
+            {telemetria ? (
+              <div className="stats vitals">
+                <SinalVital testId="telemetria-temperatura" label="🌡 Temperatura" valor={telemetria.temperatura} unidade="°C" />
+                <SinalVital testId="telemetria-fc" label="❤ Frequência cardíaca" valor={telemetria.frequenciaCardiaca} unidade="bpm" />
+                <SinalVital testId="telemetria-fr" label="🫁 Frequência respiratória" valor={telemetria.frequenciaRespiratoria} unidade="rpm" />
+              </div>
             ) : (
-              <p>Sem telemetria recente.</p>
+              <p className="meta">Ainda não há leituras do dispositivo de monitorização.</p>
             )}
           </section>
 
-          <section aria-labelledby="evolucao-internamento" data-testid="evolucao">
-            <h3 id="evolucao-internamento">Evolução do internamento</h3>
-            <ul>
-              {internamento.evolucao.map((registo) => (
-                <li key={registo.registadoEm} data-testid="registo-evolucao">
-                  {registo.registadoEm} — {registo.estado}
-                  {registo.descricao ? `: ${registo.descricao}` : ''}
-                </li>
-              ))}
-            </ul>
+          <section className="card" aria-labelledby="evolucao-internamento" data-testid="evolucao">
+            <h2 id="evolucao-internamento">Evolução</h2>
+            {evolucao.length === 0 ? (
+              <p className="meta">Sem registos de evolução.</p>
+            ) : (
+              <ol className="timeline">
+                {evolucao.map((registo, i) => (
+                  <li key={registo.registadoEm} data-testid="registo-evolucao" className={i === 0 ? 'timeline-latest' : undefined}>
+                    <div className="timeline-head">
+                      <time dateTime={registo.registadoEm}>{formatDataHora(registo.registadoEm)}</time>
+                      <span className="badge">{ESTADOS[registo.estado]?.label ?? registo.estado}</span>
+                    </div>
+                    {registo.descricao && <p>{registo.descricao}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
-        </section>
+        </>
       )}
     </main>
   );
