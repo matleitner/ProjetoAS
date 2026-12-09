@@ -74,6 +74,21 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 
 > Nota: o perfil "Seguradora" não está modelado no backend/seed atual (não há papel/permissões de seguradora). A página `/login` inclui um perfil de demonstração, mas os endpoints protegidos por papel continuarão a aplicar as regras existentes (TUTOR/VETERINARIO).
 
+## Estado dos épicos
+
+| UC | Slice | CT | Teste E2E |
+|----|-------|----|-----------|
+| UC-01 Histórico clínico / restrição de acesso | S1, S2 | CT-01.1, CT-01.2 | `ct-01.*.spec.js` |
+| UC-02 Marcar consulta / conflito de horário | S1, S2 | CT-02.1, CT-02.2 | `ct-02.*.spec.js` |
+| UC-03 Monitorizar parâmetros vitais (2.º épico) | S1, S2 | CT-03.1, CT-03.2 | `ct-03.*.spec.js` |
+| UC-04 Estado de internamento | S1 | CT-04.1 | `ct-04.1.spec.js` |
+| UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` |
+| UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
+| UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
+
+O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
+Estratégia de teste: `docs/adr/ADR-002-estrategia-teste.md`. CI: `.github/workflows/tests.yml`.
+
 ## Testes E2E (Playwright)
 
 O `globalSetup` do Playwright faz `db:reset` e arranca API+web automaticamente (MySQL tem de estar acessível).

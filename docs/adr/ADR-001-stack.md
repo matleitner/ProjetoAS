@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceite (v1.0). O ADR-002 permanece reservado para a v1.1 (Iteração 5).
+Aceite (v1.0). A estratégia de teste está em `ADR-002-estrategia-teste.md` (v1.1).
 
 ## Data
 
