@@ -1,6 +1,26 @@
 import Link from 'next/link';
+import { useSessionRole, visibleFor } from '../lib/sessao.js';
+
+// roles: perfis a quem o cartão interessa (sem roles = todos), como no menu lateral.
+const FUNCIONALIDADES = [
+  { href: '/consultas', icon: '📅', cor: 'ph-teal', titulo: 'Marcação de consultas', roles: ['TUTOR'],
+    texto: 'Consulta horários disponíveis e agenda consultas com confirmação imediata.' },
+  { href: '/agenda', icon: '🗓', cor: 'ph-teal', titulo: 'Agenda de consultas', roles: ['VETERINARIO'],
+    texto: 'Vê num calendário as consultas marcadas consigo, com o animal e o tutor.' },
+  { href: '/monitorizacao', icon: '📈', cor: 'ph-green', titulo: 'Monitorização IoT',
+    texto: 'Acompanha leituras e alertas de parâmetros clínicos durante o internamento.' },
+  { href: '/', icon: '🐾', cor: 'ph-sand', titulo: 'Histórico clínico',
+    texto: 'Consulta o perfil do animal e o histórico clínico de forma organizada.' },
+  { href: '/internamentos', icon: '🏥', cor: 'ph-blue', titulo: 'Estado de internamento', roles: ['TUTOR'],
+    texto: 'Vê o estado atual, evolução e previsões associadas ao internamento.' },
+  { href: '/passaporte-clinico', icon: '📋', cor: 'ph-rose', titulo: 'Passaporte clínico',
+    texto: 'Regista e consulta informação clínica relevante num único lugar.' },
+  { href: '/boletim', icon: '✉', cor: 'ph-slate', titulo: 'Boletins e limites', roles: ['VETERINARIO'],
+    texto: 'Envia boletins e configura limites de alerta para apoiar decisões clínicas.' },
+];
 
 export default function HomePage() {
+  const role = useSessionRole();
   return (
     <main>
       <section className="hero">
@@ -51,36 +71,13 @@ export default function HomePage() {
           <p>Funcionalidades de demonstração para apoiar o acompanhamento clínico e a comunicação com o tutor.</p>
         </div>
         <div className="grid grid-3">
-          <article className="feature-card">
-            <div className="img-placeholder ph-teal">Imagem / ícone (consultas)</div>
-            <h3>Marcação de consultas</h3>
-            <p className="meta">Consulta horários disponíveis e agenda consultas com confirmação imediata.</p>
-          </article>
-          <article className="feature-card">
-            <div className="img-placeholder ph-green">Imagem / ícone (monitorização)</div>
-            <h3>Monitorização IoT</h3>
-            <p className="meta">Acompanha leituras e alertas de parâmetros clínicos durante o internamento.</p>
-          </article>
-          <article className="feature-card">
-            <div className="img-placeholder ph-sand">Imagem / ícone (histórico)</div>
-            <h3>Histórico clínico</h3>
-            <p className="meta">Consulta o perfil do animal e o histórico clínico de forma organizada.</p>
-          </article>
-          <article className="feature-card">
-            <div className="img-placeholder ph-blue">Imagem / ícone (internamento)</div>
-            <h3>Estado de internamento</h3>
-            <p className="meta">Vê o estado atual, evolução e previsões associadas ao internamento.</p>
-          </article>
-          <article className="feature-card">
-            <div className="img-placeholder ph-rose">Imagem / ícone (passaporte)</div>
-            <h3>Passaporte clínico</h3>
-            <p className="meta">Regista e consulta informação clínica relevante num único lugar.</p>
-          </article>
-          <article className="feature-card">
-            <div className="img-placeholder ph-slate">Imagem / ícone (boletim)</div>
-            <h3>Boletins e limites</h3>
-            <p className="meta">Envia boletins e configura limites de alerta para apoiar decisões clínicas.</p>
-          </article>
+          {visibleFor(FUNCIONALIDADES, role).map((f) => (
+            <Link key={f.href} href={f.href} className="feature-card feature-link">
+              <div className={`feature-icon ${f.cor}`} aria-hidden="true">{f.icon}</div>
+              <h3>{f.titulo}</h3>
+              <p className="meta">{f.texto}</p>
+            </Link>
+          ))}
         </div>
       </section>
 

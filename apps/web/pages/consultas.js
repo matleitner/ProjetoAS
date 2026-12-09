@@ -1,60 +1,104 @@
 import { useState } from 'react';
+import Link from 'next/link';
+import { API_BASE_URL, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { diaLisboa, formatDataHora, formatDiaSemana, formatHora } from '../lib/datas.js';
 
-const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
-const ANIMAL_ID = '11111111-1111-4111-8111-111111111111';
 const VETERINARIOS = {
   'cccccccc-cccc-4ccc-8ccc-cccccccccccc': 'Dra. Marta',
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 'Dr. Pedro',
 };
+const MOTIVO_PADRAO = 'Consulta de rotina';
 
-function readCookie(cookieHeader, name) {
-  if (!cookieHeader) return null;
-  const entry = cookieHeader
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
+const slotKey = (slot) => `${slot.veterinarioId}|${slot.dataHora}`;
+const nomeVet = (id) => VETERINARIOS[id] ?? 'Veterinário';
 
-  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
-}
-
-async function fetchAlternatives(token) {
-  const response = await fetch(`${API_BASE_URL}/api/v1/consultas?animalId=${ANIMAL_ID}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  });
-  if (!response.ok) return null;
-  const consultas = await response.json();
+async function fetchSlotsLivres(token, animalId) {
+  const consultas = await fetchApi(`/api/v1/consultas?animalId=${encodeURIComponent(animalId)}`, token);
   return consultas.filter((item) => item.animalId === null);
 }
 
 export async function getServerSideProps({ req }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
   if (!token) {
-    return { props: { slots: [], error: 'Sessão não autenticada: é necessário o token JWT de tutor.' } };
+    return { props: { animais: [], slots: [], error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
   }
 
+  let animais = [];
   try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/consultas?animalId=${ANIMAL_ID}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
-    if (!response.ok) {
-      throw new Error(`A API devolveu ${response.status} para /api/v1/consultas.`);
+    animais = await fetchAnimais(token);
+    if (animais.length === 0) {
+      return { props: { animais, slots: [], error: 'Não existem animais associados a esta conta.' } };
     }
-    const consultas = await response.json();
-    return { props: { slots: consultas.filter((item) => item.animalId === null), error: null } };
+    return { props: { animais, slots: await fetchSlotsLivres(token, animais[0].id), error: null } };
   } catch (error) {
-    return { props: { slots: [], error: error.message } };
+    return { props: { animais, slots: [], error: error.message } };
   }
 }
 
-export default function ConsultasPage({ slots, error }) {
+/** Horários agrupados por dia (hora de Lisboa), por ordem cronológica. */
+function porDia(slots) {
+  const grupos = new Map();
+  for (const slot of [...slots].sort((a, b) => a.dataHora.localeCompare(b.dataHora))) {
+    const dia = diaLisboa(slot.dataHora);
+    if (!grupos.has(dia)) grupos.set(dia, []);
+    grupos.get(dia).push(slot);
+  }
+  return [...grupos.values()];
+}
+
+function SlotPicker({ slots, selected, onSelect, labelledBy }) {
+  if (slots.length === 0) {
+    return <p className="meta">De momento não há horários disponíveis.</p>;
+  }
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} className="slot-days">
+      {porDia(slots).map((doDia) => (
+        <div key={doDia[0].dataHora} className="slot-day">
+          <div className="slot-day-title">{formatDiaSemana(doDia[0].dataHora)}</div>
+          <div className="slot-chips">
+            {doDia.map((slot) => {
+              const key = slotKey(slot);
+              const ativo = key === selected;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  data-slot={key}
+                  className="slot-chip"
+                  onClick={() => onSelect(key)}
+                >
+                  <strong>{formatHora(slot.dataHora)}</strong>
+                  <span>{nomeVet(slot.veterinarioId)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function ConsultasPage({ animais, slots, error }) {
+  const [animalId, setAnimalId] = useState(animais[0]?.id ?? '');
   const [availableSlots, setAvailableSlots] = useState(slots);
   const [selected, setSelected] = useState('');
+  const [motivo, setMotivo] = useState('');
   const [confirmation, setConfirmation] = useState(null);
   const [conflict, setConflict] = useState(null);
   const [message, setMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const animal = animais.find((item) => item.id === animalId);
+  const escolhido = availableSlots.find((slot) => slotKey(slot) === selected);
+
+  function escolher(key) {
+    setSelected(key);
+    setConflict(null);
+    setMessage(null);
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -62,7 +106,7 @@ export default function ConsultasPage({ slots, error }) {
     setConflict(null);
 
     if (!selected) {
-      setMessage('Selecione um horário disponível.');
+      setMessage('Escolha um horário disponível.');
       return;
     }
 
@@ -78,24 +122,19 @@ export default function ConsultasPage({ slots, error }) {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/consultas`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          animalId: ANIMAL_ID,
-          veterinarioId,
-          dataHora,
-          motivo: 'Consulta de rotina',
-        }),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ animalId, veterinarioId, dataHora, motivo: motivo.trim() || MOTIVO_PADRAO }),
       });
       const body = await response.json();
 
       if (response.status === 409) {
         setConflict(body.message ?? 'Conflito de horário.');
         setSelected('');
-        const alternatives = await fetchAlternatives(token);
-        if (alternatives) setAvailableSlots(alternatives);
+        try {
+          setAvailableSlots(await fetchSlotsLivres(token, animalId));
+        } catch {
+          // Mantém a lista atual se não for possível atualizá-la.
+        }
         return;
       }
 
@@ -104,7 +143,10 @@ export default function ConsultasPage({ slots, error }) {
         return;
       }
 
-      setConfirmation(body);
+      setConfirmation({ ...body, animalName: animal?.name, motivo: motivo.trim() || MOTIVO_PADRAO });
+      setAvailableSlots((prev) => prev.filter((slot) => slotKey(slot) !== selected));
+      setSelected('');
+      setMotivo('');
     } catch (submitError) {
       setMessage(submitError.message);
     } finally {
@@ -112,64 +154,107 @@ export default function ConsultasPage({ slots, error }) {
     }
   }
 
+  if (error) {
+    return (
+      <main>
+        <h1>MIAU — Marcar consulta</h1>
+        <p role="alert">{error}</p>
+      </main>
+    );
+  }
+
+  if (confirmation) {
+    return (
+      <main>
+        <div className="page-intro">
+          <h1>MIAU — Marcar consulta</h1>
+        </div>
+        <section className="card empty-state booking-done">
+          <div className="empty-state-icon" aria-hidden="true">✅</div>
+          <h2 role="status" data-testid="confirmacao-consulta">Consulta agendada com sucesso</h2>
+          <dl className="booking-summary-list">
+            <dt>Animal</dt><dd>{confirmation.animalName}</dd>
+            <dt>Quando</dt><dd>{formatDataHora(confirmation.dataHora)}</dd>
+            <dt>Veterinário</dt><dd>{nomeVet(confirmation.veterinarioId)}</dd>
+            <dt>Motivo</dt><dd>{confirmation.motivo}</dd>
+          </dl>
+          <div className="actions" style={{ justifyContent: 'center' }}>
+            <button type="button" onClick={() => setConfirmation(null)}>Marcar outra consulta</button>
+            <Link className="btn secondary-btn" href={`/?animalId=${confirmation.animalId}`}>Ver {confirmation.animalName}</Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main>
-      <h1>MIAU — Marcar consulta</h1>
+      <div className="page-intro">
+        <h1>MIAU — Marcar consulta</h1>
+        <p>Escolha o animal, o horário e diga-nos o motivo. A confirmação é imediata.</p>
+      </div>
 
-      {error && <p role="alert">{error}</p>}
+      <form onSubmit={handleSubmit} className="booking-layout">
+        <div>
+          <section className="card">
+            <h2><span className="step">1</span> Animal</h2>
+            <label htmlFor="animal" className="sr-only">Animal</label>
+            <select id="animal" value={animalId} onChange={(event) => setAnimalId(event.target.value)}>
+              {animais.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+          </section>
 
-      {!error && (
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="animal">Animal</label>
-          <select id="animal" value={ANIMAL_ID} onChange={() => {}}>
-            <option value={ANIMAL_ID}>Luna</option>
-          </select>
+          <section className="card">
+            <h2 id="horarios"><span className="step">2</span> Horário</h2>
+            {conflict && (
+              <div data-testid="conflito-horario" className="conflict-box">
+                <p role="alert">{conflict}</p>
+                <p className="meta">Escolha um dos horários alternativos:</p>
+                <ul className="conflict-alternatives">
+                  {availableSlots.slice(0, 4).map((slot) => (
+                    <li key={slotKey(slot)}>
+                      <button type="button" className="link-button" onClick={() => escolher(slotKey(slot))}>
+                        {formatDataHora(slot.dataHora)} — {nomeVet(slot.veterinarioId)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <SlotPicker slots={availableSlots} selected={selected} onSelect={escolher} labelledBy="horarios" />
+          </section>
 
-          <label htmlFor="slot">Horário disponível</label>
-          <select
-            id="slot"
-            value={selected}
-            onChange={(event) => {
-              setSelected(event.target.value);
-              setConflict(null);
-            }}
-          >
-            <option value="">Selecione um horário</option>
-            {availableSlots.map((slot) => (
-              <option
-                key={`${slot.veterinarioId}|${slot.dataHora}`}
-                value={`${slot.veterinarioId}|${slot.dataHora}`}
-              >
-                {VETERINARIOS[slot.veterinarioId] ?? slot.veterinarioId} — {slot.dataHora}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" disabled={submitting}>Marcar consulta</button>
-        </form>
-      )}
-
-      {message && <p role="alert">{message}</p>}
-
-      {conflict && (
-        <div data-testid="conflito-horario">
-          <p role="alert">{conflict}</p>
-          <p>Escolha um dos horários alternativos:</p>
-          <ul>
-            {availableSlots.map((slot) => (
-              <li key={`${slot.veterinarioId}|${slot.dataHora}`}>
-                {VETERINARIOS[slot.veterinarioId] ?? slot.veterinarioId} — {slot.dataHora}
-              </li>
-            ))}
-          </ul>
+          <section className="card">
+            <h2><span className="step">3</span> Motivo</h2>
+            <label htmlFor="motivo" className="sr-only">Motivo da consulta</label>
+            <input
+              id="motivo"
+              value={motivo}
+              maxLength={255}
+              placeholder={`Ex.: ${MOTIVO_PADRAO.toLowerCase()}, vacinação, coxeia da pata traseira…`}
+              onChange={(event) => setMotivo(event.target.value)}
+            />
+          </section>
         </div>
-      )}
 
-      {confirmation && (
-        <p role="status" data-testid="confirmacao-consulta">
-          Consulta agendada com sucesso: {confirmation.dataHora} (consulta {confirmation.consultaId}).
-        </p>
-      )}
+        <aside className="card booking-summary" aria-labelledby="resumo">
+          <h2 id="resumo">Resumo</h2>
+          <dl className="booking-summary-list">
+            <dt>Animal</dt><dd>{animal?.name ?? '—'}</dd>
+            <dt>Dia</dt><dd>{escolhido ? formatDiaSemana(escolhido.dataHora) : '—'}</dd>
+            <dt>Hora</dt><dd>{escolhido ? formatHora(escolhido.dataHora) : '—'}</dd>
+            <dt>Veterinário</dt><dd>{escolhido ? nomeVet(escolhido.veterinarioId) : '—'}</dd>
+            <dt>Motivo</dt><dd>{motivo.trim() || MOTIVO_PADRAO}</dd>
+          </dl>
+          {message && <p role="alert" style={{ marginTop: 12 }}>{message}</p>}
+          <button type="submit" className="booking-submit" disabled={submitting}>
+            {submitting ? 'A marcar…' : 'Marcar consulta'}
+          </button>
+          {!escolhido && <p className="meta" style={{ marginTop: 8, textAlign: 'center' }}>Escolha um horário para continuar.</p>}
+        </aside>
+      </form>
     </main>
   );
 }

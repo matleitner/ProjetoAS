@@ -32,6 +32,43 @@ tags:
     description: Estado e evolução do internamento do animal
 
 paths:
+  /api/v1/animais:
+    get:
+      tags:
+        - animais
+      summary: Listar os animais visíveis para o utilizador autenticado
+      description: >-
+        TUTOR: devolve apenas os animais associados à sua conta (BR-01).
+        VETERINARIO: devolve todos os animais, com o nome do tutor e a
+        indicação de associação ao veterinário (necessária para atualizar o
+        passaporte clínico). Permite aos clientes apresentar e selecionar
+        animais sem conhecerem identificadores à partida. Sem animais
+        visíveis, a lista vem vazia.
+      operationId: listTutorAnimals
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista (possivelmente vazia) dos animais do tutor.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnimalSummary'
+        '401':
+          description: Não autenticado (Token JWT inválido ou em falta).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais/{animalId}:
     get:
       tags:
@@ -40,6 +77,7 @@ paths:
       description: >-
         Consulta os dados de identificação e a informação clínica disponível de
         um animal associado à conta do tutor autenticado (UC-01.S1 / UC-01.S2).
+        Médicos veterinários podem consultar qualquer animal.
       operationId: getAnimalDetails
       security:
         - bearerAuth: []
@@ -93,6 +131,8 @@ paths:
       description: >-
         Consulta o histórico clínico do animal (consultas, exames e outros
         registos) para um tutor autenticado associado ao animal (UC-01.S1 / UC-01.S2).
+        Médicos veterinários podem consultar o histórico de qualquer animal; é
+        também a leitura do passaporte clínico.
       operationId: getAnimalClinicalHistory
       security:
         - bearerAuth: []
@@ -190,6 +230,66 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/veterinarios/me/consultas:
+    get:
+      tags:
+        - consultas
+      summary: Agenda de consultas do veterinário autenticado
+      description: >-
+        Lista as consultas marcadas com o médico veterinário autenticado, com o
+        animal e o tutor de cada uma, para apresentação em calendário.
+      operationId: listAgendaVeterinario
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: de
+          in: query
+          required: false
+          description: Data inicial (inclusive), AAAA-MM-DD.
+          schema:
+            type: string
+            format: date
+        - name: ate
+          in: query
+          required: false
+          description: Data final (inclusive), AAAA-MM-DD.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Consultas do veterinário, por ordem cronológica.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgendaConsulta'
+        '400':
+          description: Parâmetros de data inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: O utilizador autenticado não é médico veterinário.
           content:
             application/json:
               schema:
@@ -727,6 +827,69 @@ components:
             conflictsWith:
               type: string
               description: Identificador do agendamento em conflito.
+    AnimalSummary:
+      type: object
+      required:
+        - id
+        - name
+        - species
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        species:
+          type: string
+        breed:
+          type: string
+          nullable: true
+        tutorName:
+          type: string
+          nullable: true
+          description: Apenas para VETERINARIO.
+        associado:
+          type: boolean
+          description: >-
+            Apenas para VETERINARIO: se o veterinário está associado ao animal
+            (pode atualizar o passaporte clínico).
+    AgendaConsulta:
+      type: object
+      required:
+        - consultaId
+        - dataHora
+        - animal
+        - tutor
+      properties:
+        consultaId:
+          type: string
+          format: uuid
+        dataHora:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+          nullable: true
+        animal:
+          type: object
+          required: [id, name, species]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            species:
+              type: string
+        tutor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
     AnimalDetails:
       type: object
       required:

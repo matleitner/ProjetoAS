@@ -1,12 +1,10 @@
 import { useState } from 'react';
+import { fetchAnimais, pickAnimal } from '../lib/animais.js';
+import { formatDataHora } from '../lib/datas.js';
 
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
-const ANIMAL_ID = '11111111-1111-4111-8111-111111111111';
 
-const TUTOR_ANIMAIS = {
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': { nome: 'Luna', especie: 'Canino (Labrador)', fotoCor: '#d9ecee' },
-  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb': { nome: 'Milo', especie: 'Felino (Europeu)', fotoCor: '#f2ead8' },
-};
+const FOTO_COR_POR_ESPECIE = { Canino: '#d9ecee', Felino: '#f2ead8' };
 
 function readCookie(cookieHeader, name) {
   if (!cookieHeader) return null;
@@ -52,7 +50,7 @@ async function fetchFromApi(path, token) {
   return response.json();
 }
 
-export async function getServerSideProps({ req }) {
+export async function getServerSideProps({ req, query }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
 
   if (!token) {
@@ -71,7 +69,19 @@ export async function getServerSideProps({ req }) {
 
   // Vista de demonstração para tutor (sem alterar lógica/backend): mostra dados fictícios.
   if (viewer?.role === 'TUTOR') {
-    const animal = TUTOR_ANIMAIS[viewer.sub] ?? { nome: 'O seu animal', especie: 'Animal de estimação', fotoCor: '#dbeaf5' };
+    let animal = { nome: 'O seu animal', especie: 'Animal de estimação', fotoCor: '#dbeaf5' };
+    try {
+      const [primeiro] = await fetchAnimais(token);
+      if (primeiro) {
+        animal = {
+          nome: primeiro.name,
+          especie: primeiro.breed ? `${primeiro.species} (${primeiro.breed})` : primeiro.species,
+          fotoCor: FOTO_COR_POR_ESPECIE[primeiro.species] ?? '#dbeaf5',
+        };
+      }
+    } catch {
+      // Mantém o placeholder genérico se a lista não estiver disponível.
+    }
     return {
       props: {
         serie: null,
@@ -82,19 +92,27 @@ export async function getServerSideProps({ req }) {
     };
   }
 
+  // Veterinário: só os animais a que está associado têm dados clínicos acessíveis.
+  let animais = [];
   try {
+    animais = (await fetchAnimais(token)).filter((animal) => animal.associado);
+    const animal = pickAnimal(animais, typeof query.animalId === 'string' ? query.animalId : null);
+    if (!animal) {
+      return { props: { serie: null, alertas: null, animais, animalId: null, viewer, error: 'Não está associado a nenhum animal: não há dados de monitorização para mostrar.' } };
+    }
+
     const [serie, alertas] = await Promise.all([
-      fetchFromApi(`/api/v1/animais/${ANIMAL_ID}/telemetria`, token),
-      fetchFromApi(`/api/v1/animais/${ANIMAL_ID}/alertas`, token),
+      fetchFromApi(`/api/v1/animais/${animal.id}/telemetria`, token),
+      fetchFromApi(`/api/v1/animais/${animal.id}/alertas`, token),
     ]);
 
-    return { props: { serie, alertas, error: null, viewer } };
+    return { props: { serie, alertas, animais, animalId: animal.id, error: null, viewer } };
   } catch (error) {
-    return { props: { serie: null, alertas: null, error: error.message, viewer } };
+    return { props: { serie: null, alertas: null, animais, animalId: null, error: error.message, viewer } };
   }
 }
 
-function LimitesAlertaForm() {
+function LimitesAlertaForm({ animalId }) {
   const [maxTemp, setMaxTemp] = useState('39.0');
   const [status, setStatus] = useState(null);
 
@@ -107,7 +125,7 @@ function LimitesAlertaForm() {
         .map((part) => part.trim())
         .find((part) => part.startsWith('miau_token='))
         ?.slice('miau_token='.length);
-      const res = await fetch(`${API_BASE_URL}/api/v1/animais/${ANIMAL_ID}/limites-alerta`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/animais/${animalId}/limites-alerta`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${decodeURIComponent(token ?? '')}` },
         body: JSON.stringify({
@@ -224,7 +242,7 @@ function TutorMonitorizacaoView({ animal }) {
   );
 }
 
-export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
+export default function MonitorizacaoPage({ serie, alertas, animais = [], animalId, error, viewer }) {
   if (viewer?.role === 'TUTOR') {
     return <TutorMonitorizacaoView animal={viewer.animal} />;
   }
@@ -247,6 +265,20 @@ export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
         <p>Acompanhamento de telemetria e alertas do animal internado.</p>
       </div>
 
+      {animais.length > 1 && (
+        <form method="get" className="card">
+          <label htmlFor="animal">Animal</label>
+          <div className="inline-form">
+            <select id="animal" name="animalId" defaultValue={animalId}>
+              {animais.map((animal) => (
+                <option key={animal.id} value={animal.id}>{animal.name}</option>
+              ))}
+            </select>
+            <button type="submit">Ver monitorização</button>
+          </div>
+        </form>
+      )}
+
       <p data-testid="estado-anomalia" className="meta">Estado de anomalia: <strong>{alertas.anomalyState}</strong></p>
 
       {alertas.anomalyState === 'ANOMALOUS' && (
@@ -255,7 +287,7 @@ export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
           {alertas.alerts.map((alerta) => (
             <p key={alerta.alertId} data-testid="alerta-linha">
               {alerta.type}: {alerta.parameter} = {alerta.value} (limiar {alerta.limit}),
-              detetado em {alerta.detectedAt} — {alerta.status}
+              detetado em <time dateTime={alerta.detectedAt}>{formatDataHora(alerta.detectedAt)}</time> — {alerta.status}
             </p>
           ))}
         </section>
@@ -266,7 +298,7 @@ export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
         {latest ? (
           <dl>
             <dt>Recolhida em</dt>
-            <dd data-testid="timestamp-leitura">{latest.recolhidaEm}</dd>
+            <dd data-testid="timestamp-leitura"><time dateTime={latest.recolhidaEm}>{formatDataHora(latest.recolhidaEm)}</time></dd>
             <dt>Temperatura</dt>
             <dd data-testid="temperatura">{latest.temperatura} °C</dd>
             <dt>Frequência cardíaca</dt>
@@ -293,7 +325,7 @@ export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
           <tbody>
             {serie.leituras.map((leitura) => (
               <tr key={leitura.recolhidaEm}>
-                <td>{leitura.recolhidaEm}</td>
+                <td><time dateTime={leitura.recolhidaEm}>{formatDataHora(leitura.recolhidaEm)}</time></td>
                 <td>{leitura.temperatura}</td>
                 <td>{leitura.frequenciaCardiaca}</td>
                 <td>{leitura.frequenciaRespiratoria}</td>
@@ -303,7 +335,7 @@ export default function MonitorizacaoPage({ serie, alertas, error, viewer }) {
         </table>
       </section>
 
-      <LimitesAlertaForm />
+      <LimitesAlertaForm animalId={animalId} />
     </main>
   );
 }

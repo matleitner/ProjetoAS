@@ -21,7 +21,8 @@ test('CT-01.2 Acesso não autorizado a animal de terceiros', async ({ page, requ
   }
 
   await page.context().addCookies([{ name: 'miau_token', value: token, url: WEB_URL }]);
-  await page.goto(WEB_URL);
+  // Pedido explícito do animal de outro tutor: a página não pode revelar dados.
+  await page.goto(`${WEB_URL}/?animalId=${ANIMAL_ID}`);
 
   const alert = page.locator('main').getByRole('alert');
   await expect(alert).toBeVisible();

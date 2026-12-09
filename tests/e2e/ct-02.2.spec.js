@@ -78,7 +78,7 @@ test('CT-02.2 Conflito de horário no agendamento', async ({ page, request }) =>
   // Na UI, o horário sobreposto continua na lista, mas conflita com a consulta agendada.
   await page.context().addCookies([{ name: 'miau_token', value: token, url: WEB_URL }]);
   await page.goto(`${WEB_URL}/consultas`);
-  await page.locator('#slot').selectOption(`${VETERINARIO_ID}|${SLOT_SOBREPOSTO}`);
+  await page.locator(`[data-slot="${VETERINARIO_ID}|${SLOT_SOBREPOSTO}"]`).click();
 
   const [response] = await Promise.all([
     page.waitForResponse((candidate) => (
@@ -92,6 +92,6 @@ test('CT-02.2 Conflito de horário no agendamento', async ({ page, request }) =>
   await expect(conflictBox).toBeVisible();
   await expect(conflictBox.getByRole('alert')).toContainText(/conflito|ocupado/i);
   await expect(conflictBox.locator('li').first()).toBeVisible();
-  await expect(page.locator('#slot')).toHaveValue('');
+  await expect(page.locator('[data-slot][aria-checked="true"]')).toHaveCount(0);
   await expect(page.getByTestId('confirmacao-consulta')).toHaveCount(0);
 });

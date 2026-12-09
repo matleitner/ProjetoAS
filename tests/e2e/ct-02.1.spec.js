@@ -14,7 +14,7 @@ test('CT-02.1 Agendamento bem-sucedido de consulta', async ({ page, request }) =
   await page.context().addCookies([{ name: 'miau_token', value: token, url: WEB_URL }]);
   await page.goto(`${WEB_URL}/consultas`);
 
-  await page.locator('#slot').selectOption(`${slot.veterinarioId}|${slot.dataHora}`);
+  await page.locator(`[data-slot="${slot.veterinarioId}|${slot.dataHora}"]`).click();
 
   const [response] = await Promise.all([
     page.waitForResponse((candidate) => (

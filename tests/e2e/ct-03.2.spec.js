@@ -87,6 +87,6 @@ test('CT-03.2 Disparo de alerta visual prioritário por parâmetro anómalo', as
   await expect(priorityAlert).toContainText('FEVER');
   await expect(priorityAlert).toContainText('39.5');
   await expect(priorityAlert).toContainText('39');
-  await expect(priorityAlert).toContainText('2026-11-27T10:15:00Z');
+  await expect(priorityAlert.locator('time[datetime="2026-11-27T10:15:00Z"]')).toHaveCount(1);
   await expect(page.getByTestId('alerta-linha')).toHaveCount(1);
 });

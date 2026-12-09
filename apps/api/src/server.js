@@ -7,6 +7,7 @@ import { handleMonitorizacaoRoutes } from './modules/monitorizacao/routes.js';
 import { handleInternamentoRoutes } from './modules/internamento/routes.js';
 import { handlePassaporteClinicoRoutes } from './modules/passaporte-clinico/routes.js';
 import { handleBoletimRoutes } from './modules/boletim-internamento/routes.js';
+import { handleAgendaRoutes } from './modules/agenda/routes.js';
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -16,7 +17,8 @@ const server = http.createServer(async (req, res) => {
       || await handleConsultasRoutes(req, res, url)
       || await handleMonitorizacaoRoutes(req, res, url)
       || await handleBoletimRoutes(req, res, url)
-      || await handleInternamentoRoutes(req, res, url);
+      || await handleInternamentoRoutes(req, res, url)
+      || await handleAgendaRoutes(req, res, url);
 
     if (!handled) {
       sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, corsHeaders());

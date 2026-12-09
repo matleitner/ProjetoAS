@@ -1,5 +1,7 @@
 import {
   findAnimalById,
+  findAllAnimalsForVeterinario,
+  findAnimalsByTutor,
   findClinicalHistory,
   hasTutorAnimalAssociation,
 } from '../../persistence/mysql.js';
@@ -18,14 +20,19 @@ export class NotFoundError extends Error {
   }
 }
 
-async function assertTutorCanAccessAnimal(tutorId, animalId) {
+// Veterinários consultam qualquer animal; tutores só os seus (BR-01).
+async function assertCanReadAnimal({ userId, role }, animalId) {
   const animal = await findAnimalById(animalId);
 
   if (!animal) {
     throw new NotFoundError('Animal não encontrado.');
   }
 
-  const associated = await hasTutorAnimalAssociation(tutorId, animalId);
+  if (role === 'VETERINARIO') {
+    return animal;
+  }
+
+  const associated = await hasTutorAnimalAssociation(userId, animalId);
   if (!associated) {
     throw new ForbiddenError('Permissão insuficiente para aceder a este animal.');
   }
@@ -33,11 +40,18 @@ async function assertTutorCanAccessAnimal(tutorId, animalId) {
   return animal;
 }
 
-export async function getAnimalDetailsForTutor(tutorId, animalId) {
-  return assertTutorCanAccessAnimal(tutorId, animalId);
+export async function getAnimalDetails(viewer, animalId) {
+  return assertCanReadAnimal(viewer, animalId);
 }
 
-export async function getClinicalHistoryForTutor(tutorId, animalId) {
-  await assertTutorCanAccessAnimal(tutorId, animalId);
+export async function getClinicalHistory(viewer, animalId) {
+  await assertCanReadAnimal(viewer, animalId);
   return findClinicalHistory(animalId);
+}
+
+export async function listAnimals({ userId, role }) {
+  if (role === 'VETERINARIO') {
+    return findAllAnimalsForVeterinario(userId);
+  }
+  return findAnimalsByTutor(userId);
 }

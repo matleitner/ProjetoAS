@@ -1,4 +1,9 @@
-import { findAnimalById, hasVeterinarioAnimalAssociation, insertClinicalRecord } from '../../persistence/mysql.js';
+import {
+  findAnimalById,
+  findVeterinarioById,
+  hasVeterinarioAnimalAssociation,
+  insertClinicalRecord,
+} from '../../persistence/mysql.js';
 import { ForbiddenError, NotFoundError } from '../animais/service.js';
 
 const TIPOS_VALIDOS = new Set(['consultation', 'exam', 'record', 'vaccine', 'treatment', 'observation']);
@@ -36,7 +41,7 @@ export async function createPassaporteEntry({ role, veterinarioId, animalId, pay
   const description = typeof payload?.description === 'string' ? payload.description.trim() : '';
   const veterinarian = typeof payload?.veterinarian === 'string' && payload.veterinarian.trim()
     ? payload.veterinarian.trim()
-    : undefined;
+    : (await findVeterinarioById(veterinarioId))?.name;
 
   if (!TIPOS_VALIDOS.has(type) || !date || !description) {
     throw new ValidationError('Pedido inválido: type, date e description são obrigatórios e válidos.');
