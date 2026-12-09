@@ -43,6 +43,14 @@ INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
   ('05050505-0505-4505-8505-050505050505', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:15:00');
 
 
+-- Consultas já marcadas (agenda dos veterinários). Horários fora das
+-- disponibilidades acima para não interferir com a marcação (CT-02.x).
+INSERT INTO consultas (id, disponibilidade_id, animal_id, veterinario_id, tutor_id, data_hora, motivo) VALUES
+  ('c0c0c0c1-0000-4000-8000-000000000001', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-09 16:00:00', 'Reavaliação pós-internamento'),
+  ('c0c0c0c1-0000-4000-8000-000000000002', NULL, '22222222-2222-4222-8222-222222222222', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-15 10:30:00', 'Consulta de acompanhamento'),
+  ('c0c0c0c1-0000-4000-8000-000000000003', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-22 14:00:00', 'Vacinação'),
+  ('c0c0c0c1-0000-4000-8000-000000000004', NULL, '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-17 09:30:00', 'Análises de rotina');
+
 INSERT INTO internamentos (id, animal_id, estado, equipa_responsavel, previsao_alta, previsao_alta_observacoes, dispositivo_iot_ativo) VALUES
   ('99999999-9999-4999-8999-999999999999', '11111111-1111-4111-8111-111111111111', 'internado', 'Dra. Marta', '2026-12-01 12:00:00', 'Alta prevista após estabilização dos sinais vitais.', 1);
 

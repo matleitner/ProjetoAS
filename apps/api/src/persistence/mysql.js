@@ -55,6 +55,68 @@ export async function findAnimalById(animalId) {
   return toAnimal(rows[0]);
 }
 
+export async function findAnimalsByTutor(tutorId) {
+  const [rows] = await getPool().execute(
+    `SELECT a.id, a.name, a.species, a.breed
+     FROM animals a
+     JOIN tutor_animals ta ON ta.animal_id = a.id
+     WHERE ta.tutor_id = ?
+     ORDER BY a.name`,
+    [tutorId],
+  );
+
+  return rows;
+}
+
+export async function findAllAnimalsForVeterinario(veterinarioId) {
+  const [rows] = await getPool().execute(
+    `SELECT a.id, a.name, a.species, a.breed,
+            (SELECT GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ', ')
+               FROM tutor_animals ta JOIN tutors t ON t.id = ta.tutor_id
+              WHERE ta.animal_id = a.id) AS tutorName,
+            EXISTS (SELECT 1 FROM veterinario_animais va
+                     WHERE va.animal_id = a.id AND va.veterinario_id = ?) AS associado
+       FROM animals a
+      ORDER BY a.name`,
+    [veterinarioId],
+  );
+
+  return rows.map((row) => ({ ...row, associado: Boolean(row.associado) }));
+}
+
+export async function findConsultasForVeterinario(veterinarioId, { de, ate } = {}) {
+  const conditions = ['c.veterinario_id = ?'];
+  const params = [veterinarioId];
+  if (de) {
+    conditions.push('c.data_hora >= ?');
+    params.push(`${de} 00:00:00`);
+  }
+  if (ate) {
+    conditions.push('c.data_hora <= ?');
+    params.push(`${ate} 23:59:59`);
+  }
+
+  const [rows] = await getPool().execute(
+    `SELECT c.id, DATE_FORMAT(c.data_hora, '%Y-%m-%dT%H:%i:%sZ') AS dataHora, c.motivo,
+            a.id AS animalId, a.name AS animalName, a.species AS animalSpecies,
+            t.id AS tutorId, t.name AS tutorName
+       FROM consultas c
+       JOIN animals a ON a.id = c.animal_id
+       JOIN tutors t ON t.id = c.tutor_id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY c.data_hora ASC`,
+    params,
+  );
+
+  return rows.map((row) => ({
+    consultaId: row.id,
+    dataHora: row.dataHora,
+    motivo: row.motivo ?? null,
+    animal: { id: row.animalId, name: row.animalName, species: row.animalSpecies },
+    tutor: { id: row.tutorId, name: row.tutorName },
+  }));
+}
+
 export async function hasTutorAnimalAssociation(tutorId, animalId) {
   const [rows] = await getPool().execute(
     `SELECT 1
