@@ -56,8 +56,9 @@ test('CT-04.1 Consulta de estado de internamento', async ({ page, request }) => 
 
   await expect(page.getByTestId('estado-atual')).toHaveText(internamento.estadoAtual);
   await expect(page.getByTestId('responsavel')).toHaveText(internamento.responsavel);
-  await expect(page.getByTestId('previsao-alta')).toContainText(internamento.previsaoAlta.previstaPara);
-  await expect(page.getByTestId('telemetria-recolhida-em')).toHaveText(
+  await expect(page.getByTestId('previsao-alta').locator('time')).toHaveAttribute('datetime', internamento.previsaoAlta.previstaPara);
+  await expect(page.getByTestId('telemetria-recolhida-em').locator('time')).toHaveAttribute(
+    'datetime',
     internamento.telemetriaMaisRecente.recolhidaEm,
   );
   await expect(page.getByTestId('telemetria-temperatura')).toContainText(

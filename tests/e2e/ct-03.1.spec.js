@@ -46,7 +46,7 @@ test('CT-03.1 Visualização de telemetria', async ({ page, request }) => {
   await page.goto(`${WEB_URL}/monitorizacao`);
 
   await expect(page.getByTestId('ultima-leitura')).toBeVisible();
-  await expect(page.getByTestId('timestamp-leitura')).toHaveText(serie.leituras[0].recolhidaEm);
+  await expect(page.getByTestId('timestamp-leitura').locator('time')).toHaveAttribute('datetime', serie.leituras[0].recolhidaEm);
   await expect(page.getByTestId('temperatura')).toContainText(String(serie.leituras[0].temperatura));
   await expect(page.getByTestId('frequencia-cardiaca')).toContainText(String(serie.leituras[0].frequenciaCardiaca));
   await expect(page.getByTestId('frequencia-respiratoria')).toContainText(String(serie.leituras[0].frequenciaRespiratoria));

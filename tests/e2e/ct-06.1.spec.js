@@ -40,7 +40,8 @@ test('CT-06.1 Registo bem-sucedido de entrada no passaporte clínico', async ({ 
   await page.context().addCookies([{ name: 'miau_token', value: token, url: WEB_URL }]);
   await page.goto(`${WEB_URL}/passaporte-clinico`);
   await page.locator('select[name="type"]').selectOption('treatment');
-  await page.locator('input[name="date"]').fill('2026-12-09T09:00:00Z');
+  // Campo datetime-local na hora de Lisboa (em dezembro coincide com UTC).
+  await page.locator('input[name="date"]').fill('2026-12-09T09:00');
   await page.locator('input[name="description"]').fill('Tratamento antiparasitário');
   await page.getByRole('button', { name: 'Registar entrada' }).click();
   await expect(page.getByTestId('passaporte-status')).toContainText('Entrada registada no passaporte clínico');
