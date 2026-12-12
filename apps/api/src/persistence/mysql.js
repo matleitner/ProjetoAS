@@ -315,8 +315,10 @@ export async function findConsultaById(consultaId) {
             DATE_FORMAT(c.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora,
             c.motivo, c.estado, c.observacoes_conclusao,
             DATE_FORMAT(c.concluida_em, '${SLOT_DATE_FORMAT}') AS concluida_em,
-            a.name AS animal_name, a.species AS animal_species, a.breed AS animal_breed, a.microchip AS animal_microchip,
-            t.name AS tutor_name,
+            a.name AS animal_name, a.species AS animal_species, a.breed AS animal_breed,
+            DATE_FORMAT(a.birth_date, '%Y-%m-%d') AS animal_birth_date, a.microchip AS animal_microchip,
+            t.name AS tutor_name, t.email AS tutor_email, t.contacto AS tutor_contacto,
+            t.numero_apolice AS tutor_numero_apolice,
             v.name AS veterinario_name
        FROM consultas c
        JOIN animals a ON a.id = c.animal_id
@@ -668,38 +670,6 @@ export async function updateTutorSeguro({ tutorId, email, contacto, seguradoraPa
     [email, contacto, seguradoraParceiraId, numeroApolice, tutorId]
   );
   return findTutorSeguroById(tutorId);
-}
-
-export async function findConsultaById(consultaId) {
-  const [rows] = await getPool().execute(
-    `SELECT c.id, c.animal_id, c.veterinario_id, c.tutor_id, c.motivo,
-            DATE_FORMAT(c.data_hora, '%Y-%m-%dT%H:%i:%sZ') AS data_hora,
-            a.name AS animal_name, a.species AS animal_species, a.breed AS animal_breed,
-            DATE_FORMAT(a.birth_date, '%Y-%m-%d') AS animal_birth_date, a.microchip AS animal_microchip,
-            t.name AS tutor_name, t.email AS tutor_email, t.contacto AS tutor_contacto,
-            t.numero_apolice AS tutor_numero_apolice,
-            v.name AS veterinario_name
-       FROM consultas c
-       JOIN animals a ON a.id = c.animal_id
-       JOIN tutors t ON t.id = c.tutor_id
-       JOIN veterinarios v ON v.id = c.veterinario_id
-      WHERE c.id = ?
-      LIMIT 1`,
-    [consultaId]
-  );
-  const r = rows[0];
-  if (!r) return null;
-  return {
-    consultaId: r.id,
-    animalId: r.animal_id,
-    veterinarioId: r.veterinario_id,
-    tutorId: r.tutor_id,
-    motivo: r.motivo ?? null,
-    dataHora: r.data_hora,
-    animal: { id: r.animal_id, name: r.animal_name, species: r.animal_species, breed: r.animal_breed, birthDate: r.animal_birth_date, microchip: r.animal_microchip },
-    tutor: { id: r.tutor_id, name: r.tutor_name, email: r.tutor_email, contacto: r.tutor_contacto, numeroApolice: r.tutor_numero_apolice },
-    veterinario: { id: r.veterinario_id, name: r.veterinario_name },
-  };
 }
 
 export async function findPedidosValidacaoByConsulta(consultaId) {

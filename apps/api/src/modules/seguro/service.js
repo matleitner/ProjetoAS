@@ -72,12 +72,19 @@ function buildDossie(consulta, perfil, submetidoPor) {
       numeroApolice: perfil.numeroApolice,
       seguradora: perfil.seguradora,
     },
-    animal: consulta.animal,
+    animal: {
+      id: consulta.animal_id,
+      name: consulta.animal_name,
+      species: consulta.animal_species,
+      breed: consulta.animal_breed,
+      birthDate: consulta.animal_birth_date,
+      microchip: consulta.animal_microchip,
+    },
     consulta: {
-      consultaId: consulta.consultaId,
-      dataHora: consulta.dataHora,
-      veterinario: consulta.veterinario,
-      motivo: consulta.motivo,
+      consultaId: consulta.id,
+      dataHora: consulta.data_hora,
+      veterinario: { id: consulta.veterinario_id, name: consulta.veterinario_name },
+      motivo: consulta.motivo ?? null,
     },
   };
 }
@@ -94,7 +101,7 @@ export async function submeterPedidoValidacao(viewer, consultaId) {
   if (!consulta) {
     throw new NotFoundError('Consulta não encontrada.');
   }
-  if (consulta.tutorId !== viewer.userId) {
+  if (consulta.tutor_id !== viewer.userId) {
     throw new ForbiddenError('Permissão insuficiente para submeter validação desta consulta.');
   }
 
@@ -108,9 +115,9 @@ export async function submeterPedidoValidacao(viewer, consultaId) {
 
   const dossie = buildDossie(consulta, perfil, viewer.userId);
   const pedido = await insertPedidoValidacao({
-    consultaId: consulta.consultaId,
-    tutorId: consulta.tutorId,
-    animalId: consulta.animalId,
+    consultaId: consulta.id,
+    tutorId: consulta.tutor_id,
+    animalId: consulta.animal_id,
     seguradoraParceiraId: perfil.seguradora.id,
     numeroApolice: perfil.numeroApolice,
     estado: 'PENDENTE',
@@ -122,7 +129,7 @@ export async function submeterPedidoValidacao(viewer, consultaId) {
   const decisao = await submeterPedidoSeguradora(dossie);
   return updatePedidoValidacaoDecision({
     pedidoId: pedido.pedidoId,
-    consultaId: consulta.consultaId,
+    consultaId: consulta.id,
     estado: decisao.estado ?? 'PENDENTE',
     motivoDecisao: decisao.motivoDecisao ?? null,
     decididoEm: decisao.decididoEm ?? new Date().toISOString(),
@@ -138,7 +145,7 @@ export async function listarPedidosValidacao(viewer, consultaId) {
     throw new NotFoundError('Consulta não encontrada.');
   }
   if (viewer.role === 'TUTOR') {
-    if (consulta.tutorId !== viewer.userId) {
+    if (consulta.tutor_id !== viewer.userId) {
       throw new ForbiddenError('Permissão insuficiente para consultar pedidos desta consulta.');
     }
   } else if (viewer.role === 'VETERINARIO') {
