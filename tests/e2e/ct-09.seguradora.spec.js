@@ -44,7 +44,8 @@ test('CT-09.2 Ver pedido após consulta concluída (auto-criado)', async ({ requ
   });
   expect(res.status()).toBe(200);
   const pedidos = await res.json();
-  const pedido = pedidos.find((p) => p.consultaId === CONSULTA_ANA_3);
+  // Procura o pedido PENDENTE desta consulta (pode haver outros estados de testes anteriores)
+  const pedido = pedidos.find((p) => p.consultaId === CONSULTA_ANA_3 && p.estado === 'PENDENTE');
   expect(pedido).toBeTruthy();
   expect(pedido.seguradora.id).toBe(PET_SEGURO);
   expect(pedido.numeroApolice).toBe('AP-ANA-2026-001');
@@ -156,5 +157,5 @@ test('CT-09.6b UI — tutor não acede à página Inbox Seguradora (erro)', asyn
   await page.goto(`${WEB_URL}/seguradora`);
   // A página SSR vai falhar (403 da API) e mostrar erro de sessão
   await expect(page.getByRole('heading', { name: 'MIAU — Inbox Seguradora' })).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText(/autenticada|seguradora/i);
+  await expect(page.locator('main p[role="alert"]')).toContainText(/autenticada|seguradora/i);
 });
