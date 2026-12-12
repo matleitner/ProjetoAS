@@ -30,6 +30,8 @@ tags:
     description: Estado de anomalia e alertas ativos da telemetria do animal
   - name: internamento
     description: Estado e evolução do internamento do animal
+  - name: seguradora
+    description: Submissão e validação de consultas junto de seguradoras parceiras
 
 paths:
   /api/v1/animais:
@@ -954,6 +956,245 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/seguradoras:
+    get:
+      tags:
+        - seguradora
+      summary: Listar seguradoras parceiras ativas
+      description: >-
+        Lista as seguradoras parceiras ativas do MIAU para associação ao perfil
+        de seguro do tutor (UC-05).
+      operationId: listarSeguradorasParceiras
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de seguradoras parceiras ativas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeguradoraParceira'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/tutores/me/seguro:
+    get:
+      tags:
+        - seguradora
+      summary: Consultar dados de seguro do tutor autenticado
+      description: >-
+        Devolve os dados de seguro do perfil do tutor autenticado (email,
+        contacto, seguradora parceira e nº de apólice) (UC-05, CT-05.1).
+      operationId: obterSeguroTutor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dados de seguro do tutor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - seguradora
+      summary: Atualizar dados de seguro do tutor autenticado
+      description: >-
+        Define ou atualiza os dados de seguro do perfil do tutor autenticado.
+        Apenas seguradoras parceiras ativas podem ser associadas (UC-05, CT-05.2).
+      operationId: atualizarSeguroTutor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorSeguroUpdate'
+      responses:
+        '200':
+          description: Dados de seguro atualizados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Seguradora não parceira/inativa ou dados de negócio inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/consultas/{consultaId}/pedidos-validacao:
+    get:
+      tags:
+        - seguradora
+      summary: Listar pedidos de validação de uma consulta
+      description: >-
+        Lista os pedidos de validação submetidos para a consulta, com estado e
+        decisão (UC-05, CT-05.8). Acesso ao tutor dono da consulta (e
+        veterinário autorizado, quando aplicável).
+      operationId: listarPedidosValidacaoConsulta
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consultaId
+          in: path
+          required: true
+          description: Identificador da consulta.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de pedidos de validação da consulta.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PedidoValidacao'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão para aceder à consulta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Consulta não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - seguradora
+      summary: Submeter pedido de validação de consulta à seguradora
+      description: >-
+        Submete o dossiê da consulta à seguradora parceira do tutor autenticado
+        e regista o pedido de validação com a decisão devolvida pelo adaptador
+        (UC-05, CT-05.3, CT-05.4, CT-05.5, CT-05.6, CT-05.7).
+      operationId: submeterPedidoValidacaoConsulta
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consultaId
+          in: path
+          required: true
+          description: Identificador da consulta.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Pedido de validação criado e decisão registada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoValidacao'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (consulta não pertence ao tutor).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Consulta não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflito de negócio (dados de seguro em falta/inválidos para submissão).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Dados de seguro inválidos (seguradora não parceira/inativa).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1492,3 +1733,111 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/LimiteParametro'
+
+    SeguradoraParceira:
+      type: object
+      required:
+        - id
+        - nome
+        - ativa
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        ativa:
+          type: boolean
+
+    TutorSeguro:
+      type: object
+      required:
+        - tutorId
+        - nome
+        - email
+        - contacto
+        - numeroApolice
+        - seguradora
+      properties:
+        tutorId:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        contacto:
+          type: string
+          nullable: true
+        numeroApolice:
+          type: string
+          nullable: true
+        seguradora:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SeguradoraParceira'
+
+    TutorSeguroUpdate:
+      type: object
+      required:
+        - email
+        - contacto
+        - seguradoraParceiraId
+        - numeroApolice
+      properties:
+        email:
+          type: string
+          format: email
+        contacto:
+          type: string
+        seguradoraParceiraId:
+          type: string
+          format: uuid
+        numeroApolice:
+          type: string
+
+    PedidoValidacao:
+      type: object
+      required:
+        - pedidoId
+        - consultaId
+        - tutorId
+        - estado
+        - seguradora
+        - numeroApolice
+        - criadoEm
+      properties:
+        pedidoId:
+          type: string
+          format: uuid
+        consultaId:
+          type: string
+          format: uuid
+        tutorId:
+          type: string
+          format: uuid
+        animalId:
+          type: string
+          format: uuid
+        estado:
+          type: string
+          enum: [PENDENTE, ACEITE, RECUSADA]
+        seguradora:
+          $ref: '#/components/schemas/SeguradoraParceira'
+        numeroApolice:
+          type: string
+        motivoDecisao:
+          type: string
+          nullable: true
+        decididoEm:
+          type: string
+          format: date-time
+          nullable: true
+        submetidoPor:
+          type: string
+          format: uuid
+        criadoEm:
+          type: string
+          format: date-time

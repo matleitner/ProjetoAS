@@ -1,3 +1,4 @@
+DELETE FROM pedidos_validacao_consulta;
 DELETE FROM evolucao_internamento;
 DELETE FROM alertas;
 DELETE FROM leituras_telemetria;
@@ -10,10 +11,16 @@ DELETE FROM disponibilidades;
 DELETE FROM veterinarios;
 DELETE FROM animals;
 DELETE FROM tutors;
+DELETE FROM seguradoras_parceiras;
 
-INSERT INTO tutors (id, name) VALUES
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana'),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tutor Bruno');
+INSERT INTO seguradoras_parceiras (id, nome, ativa) VALUES
+  ('11111111-aaaa-4bbb-8ccc-111111111111', 'PetSeguro', 1),
+  ('22222222-aaaa-4bbb-8ccc-222222222222', 'AnimalCare', 1),
+  ('33333333-aaaa-4bbb-8ccc-333333333333', 'VetMais (inativa)', 0);
+
+INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana', 'ana.tutor@miau.pt', '+351910000001', '11111111-aaaa-4bbb-8ccc-111111111111', 'AP-ANA-2026-001'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tutor Bruno', 'bruno.tutor@miau.pt', '+351910000002', NULL, NULL);
 
 INSERT INTO animals (id, name, species, breed, birth_date, weight, microchip, clinical_summary) VALUES
   ('11111111-1111-4111-8111-111111111111', 'Luna', 'Canino', 'Labrador', '2021-04-12', 24.50, 'MICRO-0001', 'Cão ativo, sem alterações clínicas relevantes.'),
