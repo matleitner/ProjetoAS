@@ -11,6 +11,7 @@
     "dev:api": "node apps/api/src/server.js",
     "dev:web": "next dev apps/web -p 3000",
     "build:web": "next build apps/web",
+    "lint": "eslint .",
     "start:web": "next start apps/web -p 3000",
     "db:local": "bash apps/api/scripts/init-local-mysql.sh",
     "db:setup": "node apps/api/scripts/setup-db.js",
@@ -23,7 +24,12 @@
     "mysql2": "3.24.6"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.1",
+    "eslint": "9.39.5",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0"
   },
   "engines": {
     "node": ">=20"

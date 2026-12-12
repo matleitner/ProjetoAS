@@ -1,11 +1,5 @@
 export const FEVER_LIMIT_C = 39.0;
 
-const DEFAULTS = {
-  TEMPERATURE: { max: 39.0, min: undefined, field: 'temperatura', type: 'FEVER' },
-  HEART_RATE: { max: undefined, min: undefined, field: 'frequenciaCardiaca', type: 'BRADICARDIA' },
-  RESPIRATORY_RATE: { max: undefined, min: undefined, field: 'frequenciaRespiratoria', type: 'TACHYPNEA' },
-};
-
 function limitsByParameter(limites) {
   const map = new Map();
   for (const l of limites ?? []) {
