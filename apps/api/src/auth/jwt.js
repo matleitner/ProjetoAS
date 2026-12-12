@@ -8,11 +8,12 @@ export class AuthError extends Error {
   }
 }
 
-export function signToken(tutorId, options = {}) {
+export function signToken(subjectId, options = {}) {
+  const { role = 'TUTOR', ...jwtOptions } = options;
   return jwt.sign(
-    { sub: tutorId, role: 'TUTOR' },
+    { sub: subjectId, role },
     config.jwtSecret,
-    { algorithm: 'HS256', expiresIn: '1h', ...options },
+    { algorithm: 'HS256', expiresIn: '1h', ...jwtOptions },
   );
 }
 
@@ -34,7 +35,7 @@ export function verifyBearerToken(authorizationHeader) {
   }
 
   if (!payload || typeof payload.sub !== 'string' || !payload.sub) {
-    throw new AuthError('Token JWT sem identificador de tutor.');
+    throw new AuthError('Token JWT sem identificador de utilizador.');
   }
 
   return { tutorId: payload.sub, role: payload.role };

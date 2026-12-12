@@ -85,6 +85,7 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 | UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` |
 | UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
 | UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
+| UC-09 Gestão de contas e acesso | S1 (planeado) | CT-09.1–CT-09.6 | (planeado) |
 
 O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
 Estratégia de teste: `docs/adr/ADR-002-estrategia-teste.md`. CI: `.github/workflows/tests.yml`.
