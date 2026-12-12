@@ -13,16 +13,20 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const ANIMAIS_LIST_ROUTE = /^\/api\/v1\/animais\/?$/;
 const ANIMAL_ROUTE = /^\/api\/v1\/animais\/([^/]+)(?:\/(historico-clinico))?\/?$/;
 
-export function corsHeaders() {
+const ALLOWED_ORIGINS = new Set([config.webOrigin, 'http://127.0.0.1:3000', 'http://localhost:3000']);
+
+export function corsHeaders(req) {
+  const origin = req?.headers?.origin;
   return {
-    'access-control-allow-origin': config.webOrigin,
+    'access-control-allow-origin': ALLOWED_ORIGINS.has(origin) ? origin : config.webOrigin,
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    vary: 'Origin',
   };
 }
 
 export async function handleAnimaisRoutes(req, res, pathname) {
-  const headers = corsHeaders();
+  const headers = corsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, headers);

@@ -84,12 +84,31 @@ CREATE TABLE IF NOT EXISTS consultas (
   tutor_id CHAR(36) NOT NULL,
   data_hora DATETIME NOT NULL,
   motivo VARCHAR(255) NULL,
+  estado VARCHAR(20) NOT NULL DEFAULT 'AGENDADA',
+  concluida_em DATETIME NULL,
+  observacoes_conclusao TEXT NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_consultas_disponibilidade FOREIGN KEY (disponibilidade_id) REFERENCES disponibilidades(id) ON DELETE SET NULL,
   CONSTRAINT fk_consultas_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
   CONSTRAINT fk_consultas_veterinario FOREIGN KEY (veterinario_id) REFERENCES veterinarios(id) ON DELETE CASCADE,
   CONSTRAINT fk_consultas_tutor FOREIGN KEY (tutor_id) REFERENCES tutors(id) ON DELETE CASCADE,
   UNIQUE KEY uq_consulta_disponibilidade (disponibilidade_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS consulta_documentos (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  consulta_id CHAR(36) NOT NULL,
+  animal_id CHAR(36) NOT NULL,
+  veterinario_id CHAR(36) NOT NULL,
+  versao_template VARCHAR(40) NOT NULL,
+  emitido_em DATETIME NOT NULL,
+  hash_sha256 CHAR(64) NOT NULL,
+  pdf_blob LONGBLOB NOT NULL,
+  mime_type VARCHAR(40) NOT NULL DEFAULT 'application/pdf',
+  CONSTRAINT fk_consulta_documentos_consulta FOREIGN KEY (consulta_id) REFERENCES consultas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_consulta_documentos_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_consulta_documentos_veterinario FOREIGN KEY (veterinario_id) REFERENCES veterinarios(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_consulta_documento (consulta_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS internamentos (

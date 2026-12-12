@@ -98,6 +98,8 @@ export async function findConsultasForVeterinario(veterinarioId, { de, ate } = {
 
   const [rows] = await getPool().execute(
     `SELECT c.id, DATE_FORMAT(c.data_hora, '%Y-%m-%dT%H:%i:%sZ') AS dataHora, c.motivo,
+            c.estado, c.observacoes_conclusao,
+            DATE_FORMAT(c.concluida_em, '%Y-%m-%dT%H:%i:%sZ') AS concluidaEm,
             a.id AS animalId, a.name AS animalName, a.species AS animalSpecies,
             t.id AS tutorId, t.name AS tutorName
        FROM consultas c
@@ -112,6 +114,9 @@ export async function findConsultasForVeterinario(veterinarioId, { de, ate } = {
     consultaId: row.id,
     dataHora: row.dataHora,
     motivo: row.motivo ?? null,
+    estado: row.estado ?? 'AGENDADA',
+    observacoesConclusao: row.observacoes_conclusao ?? null,
+    concluidaEm: row.concluidaEm ?? null,
     animal: { id: row.animalId, name: row.animalName, species: row.animalSpecies },
     tutor: { id: row.tutorId, name: row.tutorName },
   }));
@@ -171,6 +176,10 @@ function toConsulta(row) {
     animalId: row.animal_id ?? null,
     veterinarioId: row.veterinario_id,
     dataHora: row.data_hora,
+    estado: row.estado ?? 'AGENDADA',
+    motivo: row.motivo ?? null,
+    observacoesConclusao: row.observacoes_conclusao ?? null,
+    concluidaEm: row.concluida_em ?? null,
   };
 }
 
@@ -229,7 +238,9 @@ export async function findBookedConsultas(tutorId, filters = {}) {
 
   const [rows] = await getPool().execute(
     `SELECT c.id, c.animal_id, c.veterinario_id,
-            DATE_FORMAT(c.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora
+            DATE_FORMAT(c.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora,
+            c.estado, c.motivo, c.observacoes_conclusao,
+            DATE_FORMAT(c.concluida_em, '${SLOT_DATE_FORMAT}') AS concluida_em
        FROM consultas c
       WHERE ${conditions.join(' AND ')}
       ORDER BY c.data_hora ASC`,
@@ -296,6 +307,92 @@ export async function findBookedSlotsForVeterinario(veterinarioId) {
   );
 
   return rows;
+}
+
+export async function findConsultaById(consultaId) {
+  const [rows] = await getPool().execute(
+    `SELECT c.id, c.animal_id, c.veterinario_id, c.tutor_id,
+            DATE_FORMAT(c.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora,
+            c.motivo, c.estado, c.observacoes_conclusao,
+            DATE_FORMAT(c.concluida_em, '${SLOT_DATE_FORMAT}') AS concluida_em,
+            a.name AS animal_name, a.species AS animal_species, a.breed AS animal_breed, a.microchip AS animal_microchip,
+            t.name AS tutor_name,
+            v.name AS veterinario_name
+       FROM consultas c
+       JOIN animals a ON a.id = c.animal_id
+       JOIN tutors t ON t.id = c.tutor_id
+       JOIN veterinarios v ON v.id = c.veterinario_id
+      WHERE c.id = ?
+      LIMIT 1`,
+    [consultaId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findConsultaDocumentoByConsultaId(consultaId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, consulta_id, animal_id, veterinario_id, versao_template,
+            DATE_FORMAT(emitido_em, '${SLOT_DATE_FORMAT}') AS emitido_em,
+            hash_sha256
+       FROM consulta_documentos
+      WHERE consulta_id = ?
+      LIMIT 1`,
+    [consultaId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findConsultaDocumentoPdfByConsultaId(consultaId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, consulta_id, animal_id, veterinario_id, versao_template,
+            DATE_FORMAT(emitido_em, '${SLOT_DATE_FORMAT}') AS emitido_em,
+            hash_sha256, pdf_blob, mime_type
+       FROM consulta_documentos
+      WHERE consulta_id = ?
+      LIMIT 1`,
+    [consultaId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function concluirConsultaComDocumento({ consultaId, observacoes, concluidaEm, documento }) {
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.execute(
+      `UPDATE consultas
+          SET estado = 'CONCLUIDA', concluida_em = ?, observacoes_conclusao = ?
+        WHERE id = ? AND estado = 'AGENDADA'`,
+      [concluidaEm.replace('T', ' ').replace('Z', ''), observacoes, consultaId],
+    );
+    if (result.affectedRows !== 1) {
+      await conn.rollback();
+      return { updated: false };
+    }
+    await conn.execute(
+      `INSERT INTO consulta_documentos
+         (id, consulta_id, animal_id, veterinario_id, versao_template, emitido_em, hash_sha256, pdf_blob, mime_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        documento.id,
+        consultaId,
+        documento.animalId,
+        documento.veterinarioId,
+        documento.versaoTemplate,
+        documento.emitidoEm.replace('T', ' ').replace('Z', ''),
+        documento.hashSha256,
+        documento.pdfBlob,
+        documento.mimeType ?? 'application/pdf',
+      ],
+    );
+    await conn.commit();
+    return { updated: true };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
 }
 
 function toLeitura(row) {

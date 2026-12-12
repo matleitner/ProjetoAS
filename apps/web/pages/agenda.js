@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import Link from 'next/link';
-import { decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
+import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
 import { diaLisboa, formatData, formatHora } from '../lib/datas.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25,23 +26,21 @@ export async function getServerSideProps({ req, query }) {
 
   const token = readCookie(req.headers.cookie, 'miau_token');
   if (!token) {
-    return { props: { ...base, consultas: [], error: 'Sessão não autenticada: é necessário iniciar sessão como veterinário.' } };
+    return { props: { ...base, token: null, consultas: [], error: 'Sessão não autenticada: é necessário iniciar sessão como veterinário.' } };
   }
   if (decodeViewer(token).role !== 'VETERINARIO') {
-    return { props: { ...base, consultas: [], error: 'A agenda de consultas está disponível apenas para médicos veterinários.' } };
+    return { props: { ...base, token: null, consultas: [], error: 'A agenda de consultas está disponível apenas para médicos veterinários.' } };
   }
 
-  // A API filtra por dia UTC; pede-se um dia a mais de cada lado e filtra-se
-  // pelo dia em Lisboa, para não perder consultas perto da meia-noite.
   const de = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
   const ate = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
   const prefixo = `${year}-${pad(month)}-`;
   try {
     const todas = await fetchApi(`/api/v1/veterinarios/me/consultas?de=${de}&ate=${ate}`, token);
     const consultas = todas.filter((c) => diaLisboa(c.dataHora).startsWith(prefixo));
-    return { props: { ...base, consultas, error: null } };
+    return { props: { ...base, token, consultas, error: null } };
   } catch (error) {
-    return { props: { ...base, consultas: [], error: error.message } };
+    return { props: { ...base, token, consultas: [], error: error.message } };
   }
 }
 
@@ -55,7 +54,11 @@ function buildWeeks(year, month) {
   return weeks;
 }
 
-export default function AgendaPage({ year, month, hoje, consultas, error }) {
+export default function AgendaPage({ year, month, hoje, consultas: initial, token, error }) {
+  const [consultas, setConsultas] = useState(initial);
+  const [notas, setNotas] = useState({});
+  const [status, setStatus] = useState({});
+  const [busy, setBusy] = useState(null);
   const mes = `${year}-${pad(month)}`;
   const porDia = {};
   for (const consulta of consultas) {
@@ -63,11 +66,31 @@ export default function AgendaPage({ year, month, hoje, consultas, error }) {
   }
   const proximas = consultas.filter((c) => diaLisboa(c.dataHora) >= hoje);
 
+  async function concluir(consultaId) {
+    setBusy(consultaId);
+    setStatus((s) => ({ ...s, [consultaId]: 'A concluir...' }));
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/consultas/${consultaId}/concluir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ observacoes: notas[consultaId] ?? '' }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.message || 'Erro ao concluir consulta.');
+      setConsultas((prev) => prev.map((c) => c.consultaId === consultaId ? { ...c, estado: 'CONCLUIDA', observacoesConclusao: body.consulta.observacoesConclusao, concluidaEm: body.consulta.concluidaEm } : c));
+      setStatus((s) => ({ ...s, [consultaId]: 'Consulta concluída. PDF gerado.' }));
+    } catch (e) {
+      setStatus((s) => ({ ...s, [consultaId]: e.message }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <main>
       <div className="page-intro">
         <h1>MIAU — Agenda de consultas</h1>
-        <p>As consultas marcadas consigo. Clique numa consulta para abrir o passaporte clínico do animal.</p>
+        <p>As consultas marcadas consigo. Conclua a consulta com observações para gerar o PDF padrão.</p>
       </div>
 
       {error ? (
@@ -123,16 +146,43 @@ export default function AgendaPage({ year, month, hoje, consultas, error }) {
             ) : (
               <table>
                 <thead>
-                  <tr><th>Data</th><th>Hora</th><th>Animal</th><th>Tutor</th><th>Motivo</th></tr>
+                  <tr><th>Data</th><th>Hora</th><th>Animal</th><th>Tutor</th><th>Motivo</th><th>Estado / Documento</th></tr>
                 </thead>
                 <tbody>
                   {proximas.map((c) => (
-                    <tr key={c.consultaId}>
+                    <tr key={c.consultaId} data-testid="consulta-row" data-consulta-id={c.consultaId}>
                       <td><time dateTime={c.dataHora}>{formatData(c.dataHora)}</time></td>
                       <td>{formatHora(c.dataHora)}</td>
                       <td><Link href={`/passaporte-clinico?animalId=${c.animal.id}`}>{c.animal.name}</Link> <span className="meta">({c.animal.species})</span></td>
                       <td>{c.tutor.name}</td>
                       <td>{c.motivo ?? '—'}</td>
+                      <td>
+                        {c.estado === 'CONCLUIDA' ? (
+                          <div>
+                            <span data-testid="consulta-estado">CONCLUIDA</span>
+                            {' '}
+                            <button type="button" data-testid="consulta-pdf" className="link-button" onClick={async () => {
+                              const r = await fetch(`${API_BASE_URL}/api/v1/consultas/${c.consultaId}/documento/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+                              if (!r.ok) { setStatus((s) => ({ ...s, [c.consultaId]: 'Erro ao descarregar PDF.' })); return; }
+                              const blob = await r.blob();
+                              const url = URL.createObjectURL(blob);
+                              window.open(url, '_blank');
+                            }}>PDF</button>
+                          </div>
+                        ) : (
+                          <div>
+                            <div data-testid="consulta-estado">AGENDADA</div>
+                            <input
+                              data-testid="consulta-observacoes"
+                              placeholder="Observações de conclusão"
+                              value={notas[c.consultaId] ?? ''}
+                              onChange={(e) => setNotas((n) => ({ ...n, [c.consultaId]: e.target.value }))}
+                            />
+                            <button type="button" data-testid="consulta-concluir" disabled={busy === c.consultaId} onClick={() => concluir(c.consultaId)}>Concluir</button>
+                          </div>
+                        )}
+                        {status[c.consultaId] && <div className="meta" data-testid="consulta-status">{status[c.consultaId]}</div>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
