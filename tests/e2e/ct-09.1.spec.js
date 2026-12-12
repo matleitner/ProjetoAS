@@ -20,5 +20,6 @@ test('CT-09.1 Registo de tutor bem-sucedido', async ({ page, request }) => {
   await page.context().addCookies([{ name: 'miau_token', value: body.token, url: WEB_URL }]);
   await page.goto(WEB_URL);
   await expect(page.getByRole('heading', { name: 'MIAU — Área de animais' })).toBeVisible();
-  await expect(page.getByText('Não existem animais associados a esta conta.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sem animais associados' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registar animal' })).toBeVisible();
 });
