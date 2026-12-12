@@ -12,12 +12,16 @@ DELETE FROM disponibilidades;
 DELETE FROM veterinarios;
 DELETE FROM animals;
 DELETE FROM tutors;
+DELETE FROM admins;
 DELETE FROM seguradoras_parceiras;
 
 INSERT INTO seguradoras_parceiras (id, nome, ativa) VALUES
   ('11111111-aaaa-4bbb-8ccc-111111111111', 'PetSeguro', 1),
   ('22222222-aaaa-4bbb-8ccc-222222222222', 'AnimalCare', 1),
   ('33333333-aaaa-4bbb-8ccc-333333333333', 'VetMais (inativa)', 0);
+
+INSERT INTO admins (id, name, email, password_hash) VALUES
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'Admin MIAU', 'admin@miau.pt', 'scrypt$268dd075c8042d867cf75b4d21e1a57f$4f4a0b808e4a7aaf7c6369ea3eabd902ebc9393b0bfc44bef883604080ad5eefa7c94a08810dcf369e0ec090e95d871333edff816ccebe193cc63c47585fc5c3');
 
 INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto) VALUES
   ('a1a1a1a1-0001-4001-8001-000000000001', 'ana.tutor@miau.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'TUTOR', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana', '+351910000001'),
@@ -44,9 +48,9 @@ INSERT INTO clinical_records (id, animal_id, type, recorded_at, description, vet
   ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', 'record', '2026-03-01 11:00:00', 'Vacinação anual', 'Dra. Marta'),
   ('66666666-6666-4666-8666-666666666666', '22222222-2222-4222-8222-222222222222', 'consultation', '2026-02-20 16:45:00', 'Consulta de acompanhamento', 'Dra. Marta');
 
-INSERT INTO veterinarios (id, name) VALUES
-  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Dra. Marta'),
-  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Dr. Pedro');
+INSERT INTO veterinarios (id, name, email, password_hash, ativo) VALUES
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Dra. Marta', 'marta.vet@miau.pt', 'scrypt$e1cfd3f20854f67bcf16fadfbb6310b1$e600ee0561bb8feea2323f7a5d224e95c718417ef44c4c100a3f2016d747be524d36238e5ac2dbfb1e676529faff04c99203437533dcb820908447a7731f770e', 1),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Dr. Pedro', 'pedro.vet@miau.pt', 'scrypt$9b7d3a4bc2dcba15005d819d0b3fd6dd$18d921b912e1c3520884fc733f6294626619e29d1a7fb2dd948b7722a78632294ac819107cefb216e2f61a0cfc9b4a24e1223768799a07eec09e6590429d64b6', 1);
 
 INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-10 09:00:00'),

@@ -37,7 +37,7 @@ export function corsHeaders(req) {
   return {
     'access-control-allow-origin': allowedOrigin(origin),
     'access-control-allow-headers': 'authorization, content-type',
-    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
     vary: 'Origin',
   };
 }

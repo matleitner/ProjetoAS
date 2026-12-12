@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 
-export const ROLE_LABEL = { TUTOR: 'Tutor', VETERINARIO: 'Veterinário', SEGURADORA: 'Seguradora', ADMIN: 'Administrador' };
+export const ROLE_LABEL = { TUTOR: 'Tutor', VETERINARIO: 'Veterinário', ADMIN: 'Administrador', SEGURADORA: 'Seguradora' };
 
 export function clearSession() {
   if (typeof document !== 'undefined') {

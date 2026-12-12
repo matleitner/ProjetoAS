@@ -731,6 +731,75 @@ export async function updatePedidoValidacaoDecision({ pedidoId, consultaId, esta
   return rows.find((p) => p.pedidoId === pedidoId) ?? rows[0];
 }
 
+// --- UC-09.S2: administração de veterinários / autenticação ---
+
+export async function findAdminByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash FROM admins WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findVeterinarioByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash, ativo FROM veterinarios WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listVeterinariosAdmin() {
+  const [rows] = await getPool().execute(
+    `SELECT id, name, email, ativo
+       FROM veterinarios
+      ORDER BY name ASC, email ASC`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    ativo: Boolean(r.ativo),
+  }));
+}
+
+export async function findVeterinarioAdminById(veterinarioId) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, ativo FROM veterinarios WHERE id = ? LIMIT 1',
+    [veterinarioId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo) };
+}
+
+export async function createVeterinario({ name, email, passwordHash }) {
+  const id = randomUUID();
+  await getPool().execute(
+    `INSERT INTO veterinarios (id, name, email, password_hash, ativo)
+     VALUES (?, ?, ?, ?, 1)`,
+    [id, name, email, passwordHash],
+  );
+  return { id, name, email, ativo: true };
+}
+
+export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo }) {
+  const fields = [];
+  const params = [];
+  if (name !== undefined) { fields.push('name = ?'); params.push(name); }
+  if (email !== undefined) { fields.push('email = ?'); params.push(email); }
+  if (passwordHash !== undefined) { fields.push('password_hash = ?'); params.push(passwordHash); }
+  if (ativo !== undefined) { fields.push('ativo = ?'); params.push(ativo ? 1 : 0); }
+  if (fields.length === 0) return findVeterinarioAdminById(veterinarioId);
+  params.push(veterinarioId);
+  await getPool().execute(
+    `UPDATE veterinarios SET ${fields.join(', ')} WHERE id = ?`,
+    params,
+  );
+  return findVeterinarioAdminById(veterinarioId);
+}
+
+// --- UC-09.S1: contas / registo tutor ---
 function toAccount(row) {
   if (!row) return null;
   return {
