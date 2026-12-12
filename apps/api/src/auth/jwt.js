@@ -17,6 +17,14 @@ export function signToken(subjectId, options = {}) {
   );
 }
 
+export function signUserToken({ sub, role }, options = {}) {
+  return jwt.sign(
+    { sub, role },
+    config.jwtSecret,
+    { algorithm: 'HS256', expiresIn: '1h', ...options },
+  );
+}
+
 export function verifyBearerToken(authorizationHeader) {
   if (typeof authorizationHeader !== 'string' || !authorizationHeader.startsWith('Bearer ')) {
     throw new AuthError('Token JWT em falta ou inválido.');
