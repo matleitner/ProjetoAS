@@ -10,6 +10,7 @@ import { handleBoletimRoutes } from './modules/boletim-internamento/routes.js';
 import { handleAgendaRoutes } from './modules/agenda/routes.js';
 import { handleSeguroRoutes } from './modules/seguro/routes.js';
 import { handleAuthRoutes } from './modules/auth/routes.js';
+import { handleTutoresRoutes } from './modules/tutores/routes.js';
 
 const server = http.createServer(async (req, res) => {
   try {
