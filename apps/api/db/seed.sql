@@ -71,6 +71,7 @@ INSERT INTO consultas (id, disponibilidade_id, animal_id, veterinario_id, tutor_
   ('c0c0c0c1-0000-4000-8000-000000000003', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-22 14:00:00', 'Vacinação'),
   ('c0c0c0c1-0000-4000-8000-000000000004', NULL, '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-17 09:30:00', 'Análises de rotina');
 
+
 INSERT INTO internamentos (id, animal_id, estado, equipa_responsavel, previsao_alta, previsao_alta_observacoes, dispositivo_iot_ativo) VALUES
   ('99999999-9999-4999-8999-999999999999', '11111111-1111-4111-8111-111111111111', 'internado', 'Dra. Marta', '2026-12-01 12:00:00', 'Alta prevista após estabilização dos sinais vitais.', 1);
 

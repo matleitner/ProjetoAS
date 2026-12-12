@@ -9,8 +9,8 @@ export const JWT_SECRET = process.env.JWT_SECRET ?? 'miau-local-dev-secret';
 export const API_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
 export const WEB_URL = process.env.WEB_BASE_URL ?? 'http://127.0.0.1:3000';
 
-export function makeToken(tutorId = TUTOR_ID) {
-  return jwt.sign({ sub: tutorId, role: 'TUTOR' }, JWT_SECRET, {
+export function makeToken(tutorId = TUTOR_ID, role = 'TUTOR') {
+  return jwt.sign({ sub: tutorId, role }, JWT_SECRET, {
     algorithm: 'HS256',
     expiresIn: '1h',
   });
@@ -21,6 +21,10 @@ export function makeVetToken(veterinarioId = VETERINARIO_ID) {
     algorithm: 'HS256',
     expiresIn: '1h',
   });
+}
+
+export function makeSeguradoraToken(seguradoraId) {
+  return makeToken(seguradoraId, 'SEGURADORA');
 }
 
 export function makeAdminToken(adminId = ADMIN_ID) {

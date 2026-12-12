@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/perfil', label: 'Perfil', icon: '👤', roles: ['TUTOR'] },
   { href: '/consultas', label: 'Marcar consulta', icon: '📅', roles: ['TUTOR'] },
   { href: '/seguro', label: 'Seguro / Validação', icon: '🛡', roles: ['TUTOR'] },
+  { href: '/seguradora', label: 'Inbox Seguradora', icon: '📥', roles: ['SEGURADORA'] },
   { href: '/agenda', label: 'Agenda', icon: '🗓', roles: ['VETERINARIO'] },
   { href: '/internamentos', label: 'Internamentos', icon: '🏥', roles: ['TUTOR'] },
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },

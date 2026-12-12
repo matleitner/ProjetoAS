@@ -9,9 +9,11 @@ import {
   findConsultaById,
   findConsultaDocumentoByConsultaId,
   findConsultaDocumentoPdfByConsultaId,
+  findTutorSeguroById,
   findVeterinarioById,
   hasTutorAnimalAssociation,
   insertConsulta,
+  insertPedidoValidacao,
   slotExists,
 } from '../../persistence/mysql.js';
 import { buildConsultaDocumentoSnapshot, hashPdf, renderConsultaPdf } from './pdf.js';
@@ -183,6 +185,27 @@ export async function concluirConsulta({ role, veterinarioId, consultaId, observ
       throw new ConflictError('A consulta já se encontra concluída.');
     }
     throw new ConflictError('Não foi possível concluir a consulta.');
+  }
+
+  // Auto-criar pedido de validação para a seguradora do tutor (se aplicável).
+  // Não deve falhar a conclusão da consulta quando não existe perfil de seguro.
+  try {
+    const perfil = await findTutorSeguroById(consulta.tutor_id);
+    if (perfil?.seguradora?.ativa && perfil.numeroApolice) {
+      await insertPedidoValidacao({
+        consultaId: consulta.id,
+        tutorId: consulta.tutor_id,
+        animalId: consulta.animal_id,
+        seguradoraParceiraId: perfil.seguradora.id,
+        numeroApolice: perfil.numeroApolice,
+        estado: 'PENDENTE',
+        motivoDecisao: null,
+        decididoEm: null,
+        submetidoPor: consulta.tutor_id,
+      });
+    }
+  } catch {
+    // ignorar falhas de criação de pedido: não invalidam a conclusão
   }
 
   return {

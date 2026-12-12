@@ -8,6 +8,8 @@ const DEV_PROFILES = [
   { label: 'Tutor Bruno', sub: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', role: 'TUTOR', note: 'Dono do Milo.' },
   { label: 'Veterinário Dra. Marta', sub: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', role: 'VETERINARIO', note: 'Associada à Luna (monitorização, passaporte clínico, boletim/limites).' },
   { label: 'Veterinário Dr. Pedro', sub: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', role: 'VETERINARIO', note: 'Veterinário (seed).' },
+  { label: 'Seguradora PetSeguro', sub: '11111111-aaaa-4bbb-8ccc-111111111111', role: 'SEGURADORA', note: 'Seguradora parceira ativa — dona do pedido da Luna (PetSeguro).' },
+  { label: 'Seguradora AnimalCare', sub: '22222222-aaaa-4bbb-8ccc-222222222222', role: 'SEGURADORA', note: 'Seguradora parceira ativa — não tem pedidos da PetSeguro (teste de isolamento).' },
   { label: 'Administrador', sub: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', role: 'ADMIN', note: 'Gestão de contas de veterinários (backoffice).' },
   { label: 'Seguradora (demonstração)', sub: '99999999-eeee-4eee-8eee-eeeeeeeeeeee', role: 'SEGURADORA', note: 'Perfil de demonstração: o backend atual não modela este papel/permissões.' },
 ];

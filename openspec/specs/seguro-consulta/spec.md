@@ -52,3 +52,39 @@ O sistema SHALL permitir que o tutor autenticado consulte o estado e o históric
 #### Scenario: CT-05.8 Consulta do estado de validação pelo tutor
 - **WHEN** um tutor autenticado consulta os pedidos de validação das suas consultas
 - **THEN** o sistema apresenta cada pedido com a consulta associada, a seguradora destino, o estado (`PENDENTE`, `ACEITE` ou `RECUSADA`) e o motivo/data da decisão quando existir
+
+### Requirement: UC-09.S4 Papel SEGURADORA com login
+O sistema SHALL suportar autenticação de seguradora parceira com papel `SEGURADORA` no JWT, usando o `id` da `seguradora_parceira` como identificador (`sub`). Não existe registo público de seguradora; as contas são criadas via seed (1 conta por seguradora parceira ativa).
+
+#### Scenario: CT-09.1 Login seguradora com papel SEGURADORA
+- **WHEN** um utilizador se autentica com token JWT de papel `SEGURADORA` e `sub` igual ao `id` de uma seguradora parceira ativa
+- **THEN** o sistema permite aceder aos endpoints de inbox da seguradora (`/api/v1/seguradoras/me/pedidos-validacao` e sub-recursos)
+- **WHEN** um utilizador com papel `TUTOR` tenta aceder aos endpoints de inbox da seguradora
+- **THEN** o sistema devolve `403 Forbidden`
+
+### Requirement: UC-09.S4 Pedido automático na conclusão da consulta
+O sistema SHALL gerar automaticamente um pedido de validação com estado `PENDENTE` para a inbox da seguradora parceira associada ao tutor quando a consulta é concluída (ponto em que o documento PDF já existe). O pedido não deve falhar a conclusão da consulta quando o tutor não tem perfil de seguro.
+
+#### Scenario: CT-09.2 Pedido gerado após consulta concluída
+- **WHEN** uma consulta do tutor com seguradora parceira ativa e nº de apólice é concluída pelo veterinário
+- **THEN** o sistema cria um pedido de validação `PENDENTE` associado à seguradora parceira do tutor, visível na inbox dessa seguradora
+
+### Requirement: UC-09.S4 Inbox da seguradora — listagem, dossiê, PDF e decisão
+O sistema SHALL permitir que a seguradora autenticada liste os pedidos de validação da sua seguradora, veja o dossiê completo (consulta, animal, tutor, veterinário, documento), descarregue/veja o PDF da consulta e registe a sua decisão (`ACEITE` ou `RECUSADA` com motivo). A seguradora só vê pedidos da sua própria seguradora parceira.
+
+#### Scenario: CT-09.3 Listar pedidos da inbox
+- **WHEN** a seguradora autenticada consulta a sua inbox
+- **THEN** o sistema devolve apenas os pedidos onde `seguradora_parceira_id` coincide com a seguradora do token
+
+#### Scenario: CT-09.4 Ver dossiê e PDF da consulta
+- **WHEN** a seguradora autenticada consulta o detalhe de um pedido seu e pede o PDF da consulta
+- **THEN** o sistema devolve o dossiê completo e o PDF do documento da consulta (reutilizando o documento de consulta com autorização para SEGURADORA dona do pedido)
+
+#### Scenario: CT-09.5 Registar decisão ACEITE/RECUSADA com motivo
+- **WHEN** a seguradora autenticada regista uma decisão (`ACEITE` ou `RECUSADA`) com motivo para um pedido `PENDENTE` seu
+- **THEN** o sistema atualiza o estado do pedido, guarda o motivo e a data/hora da decisão, e não permite nova decisão para o mesmo pedido
+
+#### Scenario: CT-09.6 Isolamento entre seguradoras
+- **WHEN** uma seguradora tenta aceder a pedidos de outra seguradora parceira
+- **THEN** o sistema devolve `403 Forbidden` ou `404 Not Found`, sem expor dados de outras seguradoras
+
