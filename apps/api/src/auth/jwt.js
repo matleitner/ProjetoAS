@@ -8,12 +8,20 @@ export class AuthError extends Error {
   }
 }
 
-export function signToken(tutorId, options = {}) {
+export function signToken(subjectId, options = {}) {
   const { role = 'TUTOR', ...jwtOptions } = options;
   return jwt.sign(
-    { sub: tutorId, role },
+    { sub: subjectId, role },
     config.jwtSecret,
     { algorithm: 'HS256', expiresIn: '1h', ...jwtOptions },
+  );
+}
+
+export function signUserToken({ sub, role }, options = {}) {
+  return jwt.sign(
+    { sub, role },
+    config.jwtSecret,
+    { algorithm: 'HS256', expiresIn: '1h', ...options },
   );
 }
 
