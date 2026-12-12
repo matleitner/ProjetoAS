@@ -51,4 +51,30 @@ test('CT-03.1 Visualização de telemetria', async ({ page, request }) => {
   await expect(page.getByTestId('frequencia-cardiaca')).toContainText(String(serie.leituras[0].frequenciaCardiaca));
   await expect(page.getByTestId('frequencia-respiratoria')).toContainText(String(serie.leituras[0].frequenciaRespiratoria));
   expect(await page.getByTestId('serie-telemetria').locator('tbody tr').count()).toBe(serie.leituras.length);
+
+  // SRS CT-03.1 / RNF-02: gráficos temporais dos sinais vitais com timestamp.
+  // Um gráfico por sinal vital, um ponto por leitura (ordem cronológica) com o valor e o timestamp da API.
+  const grafico = page.getByTestId('grafico-telemetria');
+  await expect(grafico).toBeVisible();
+  const cronologicas = [...serie.leituras].reverse();
+  const primeira = cronologicas[0].recolhidaEm;
+  const ultima = cronologicas[cronologicas.length - 1].recolhidaEm;
+  const series = [
+    ['grafico-temperatura', 'temperatura'],
+    ['grafico-frequencia-cardiaca', 'frequenciaCardiaca'],
+    ['grafico-frequencia-respiratoria', 'frequenciaRespiratoria'],
+  ];
+  for (const [testId, campo] of series) {
+    const figura = grafico.getByTestId(testId);
+    await expect(figura.locator('svg[role="img"]')).toBeVisible();
+    await expect(figura.locator('polyline')).toHaveCount(1);
+    const pontos = figura.getByTestId('ponto-grafico');
+    await expect(pontos).toHaveCount(serie.leituras.length);
+    for (const [i, leitura] of cronologicas.entries()) {
+      await expect(pontos.nth(i)).toHaveAttribute('data-recolhida-em', leitura.recolhidaEm);
+      await expect(pontos.nth(i)).toHaveAttribute('data-valor', String(leitura[campo]));
+    }
+    await expect(figura.locator(`time[datetime="${primeira}"]`)).toHaveCount(1);
+    await expect(figura.locator(`time[datetime="${ultima}"]`)).toHaveCount(1);
+  }
 });

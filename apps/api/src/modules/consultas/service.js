@@ -20,21 +20,38 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const CONSULTA_DURATION_MS = 30 * 60 * 1000;
 
-async function assertNoScheduleConflict(veterinarioId, dataHora) {
+const MENSAGEM_INDISPONIVEL = 'O horário selecionado já não está disponível';
+
+// Regra única de sobreposição (BR-02): uma consulta ocupa [início, início + 30 min).
+// Devolve a consulta marcada que se sobrepõe ao horário pedido, se existir.
+function findOverlappingBooking(dataHora, booked) {
   const requestedStart = Date.parse(dataHora);
   const requestedEnd = requestedStart + CONSULTA_DURATION_MS;
-  const booked = await findBookedSlotsForVeterinario(veterinarioId);
-  const conflicting = booked.find((row) => {
+  return booked.find((row) => {
     const start = Date.parse(row.data_hora);
     const end = start + CONSULTA_DURATION_MS;
     return start < requestedEnd && end > requestedStart;
   });
+}
+
+async function assertNoScheduleConflict(veterinarioId, dataHora) {
+  const booked = await findBookedSlotsForVeterinario(veterinarioId);
+  const conflicting = findOverlappingBooking(dataHora, booked);
 
   if (!conflicting) return;
 
-  const error = new ConflictError('O horário selecionado entra em conflito com uma consulta já agendada.');
+  const error = new ConflictError(`${MENSAGEM_INDISPONIVEL}: entra em conflito com uma consulta já agendada.`);
   error.details = { veterinarioId, dataHora, conflictsWith: conflicting.id };
   throw error;
+}
+
+// Retira dos horários livres os que se sobrepõem a consultas já marcadas do mesmo veterinário.
+async function withoutOverlappingSlots(slots) {
+  const veterinarioIds = [...new Set(slots.map((slot) => slot.veterinarioId))];
+  const bookedByVet = new Map(await Promise.all(
+    veterinarioIds.map(async (id) => [id, await findBookedSlotsForVeterinario(id)]),
+  ));
+  return slots.filter((slot) => !findOverlappingBooking(slot.dataHora, bookedByVet.get(slot.veterinarioId)));
 }
 
 export class ValidationError extends Error {
@@ -60,7 +77,7 @@ export class ConflictError extends Error {
 
 export async function listConsultas(tutorId, filters = {}) {
   const [slots, booked] = await Promise.all([
-    findAvailableSlots(filters),
+    findAvailableSlots(filters).then(withoutOverlappingSlots),
     findBookedConsultas(tutorId, filters),
   ]);
 
@@ -97,7 +114,7 @@ export async function createConsulta(tutorId, body) {
   const slot = await findAvailableSlot(veterinarioId, dataHora);
   if (!slot) {
     if (await slotExists(veterinarioId, dataHora)) {
-      throw new ConflictError('O horário selecionado já se encontra ocupado.');
+      throw new ConflictError(`${MENSAGEM_INDISPONIVEL}: já se encontra ocupado.`);
     }
     throw new UnprocessableError('O horário selecionado não está disponível para marcação.');
   }
