@@ -9,10 +9,11 @@ export class AuthError extends Error {
 }
 
 export function signToken(tutorId, options = {}) {
+  const { role = 'TUTOR', ...jwtOptions } = options;
   return jwt.sign(
-    { sub: tutorId, role: 'TUTOR' },
+    { sub: tutorId, role },
     config.jwtSecret,
-    { algorithm: 'HS256', expiresIn: '1h', ...options },
+    { algorithm: 'HS256', expiresIn: '1h', ...jwtOptions },
   );
 }
 

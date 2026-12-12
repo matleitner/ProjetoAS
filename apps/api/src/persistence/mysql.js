@@ -701,6 +701,100 @@ export async function findPedidosValidacaoByConsulta(consultaId) {
   }));
 }
 
+export async function findPedidosValidacaoBySeguradora(seguradoraId) {
+  const [rows] = await getPool().execute(
+    `SELECT p.id, p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
+            p.estado, p.motivo_decisao,
+            DATE_FORMAT(p.decidido_em, '%Y-%m-%dT%H:%i:%sZ') AS decidido_em,
+            p.submetido_por,
+            DATE_FORMAT(p.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
+            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa
+       FROM pedidos_validacao_consulta p
+       JOIN seguradoras_parceiras s ON s.id = p.seguradora_parceira_id
+      WHERE p.seguradora_parceira_id = ?
+      ORDER BY p.criado_em DESC`,
+    [seguradoraId]
+  );
+  return rows.map((r) => ({
+    pedidoId: r.id,
+    consultaId: r.consulta_id,
+    tutorId: r.tutor_id,
+    animalId: r.animal_id,
+    estado: r.estado,
+    seguradora: { id: r.seguradora_id, nome: r.seguradora_nome, ativa: Boolean(r.seguradora_ativa) },
+    numeroApolice: r.numero_apolice,
+    motivoDecisao: r.motivo_decisao ?? null,
+    decididoEm: r.decidido_em ?? null,
+    submetidoPor: r.submetido_por,
+    criadoEm: r.criado_em,
+  }));
+}
+
+export async function findPedidoValidacaoById(pedidoId) {
+  const [rows] = await getPool().execute(
+    `SELECT p.id,
+            p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
+            p.estado, p.motivo_decisao,
+            DATE_FORMAT(p.decidido_em, '%Y-%m-%dT%H:%i:%sZ') AS decidido_em,
+            p.submetido_por,
+            DATE_FORMAT(p.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
+            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa,
+            c.id AS consulta_id, c.data_hora AS consulta_data_hora, c.estado AS consulta_estado,
+            c.motivo AS consulta_motivo,
+            DATE_FORMAT(c.concluida_em, '%Y-%m-%dT%H:%i:%sZ') AS consulta_concluida_em,
+            a.id AS animal_id, a.name AS animal_name, a.species AS animal_species,
+            a.breed AS animal_breed, DATE_FORMAT(a.birth_date, '%Y-%m-%d') AS animal_birth_date,
+            a.microchip AS animal_microchip,
+            t.id AS tutor_id, t.name AS tutor_name, t.email AS tutor_email,
+            v.id AS veterinario_id, v.name AS veterinario_name
+       FROM pedidos_validacao_consulta p
+       JOIN consultas c ON c.id = p.consulta_id
+       JOIN animals a ON a.id = p.animal_id
+       JOIN tutors t ON t.id = p.tutor_id
+       JOIN seguradoras_parceiras s ON s.id = p.seguradora_parceira_id
+       LEFT JOIN veterinarios v ON v.id = c.veterinario_id
+      WHERE p.id = ?
+      LIMIT 1`,
+    [pedidoId]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    pedidoId: r.id,
+    consultaId: r.consulta_id,
+    tutorId: r.tutor_id,
+    animalId: r.animal_id,
+    estado: r.estado,
+    seguradora: { id: r.seguradora_id, nome: r.seguradora_nome, ativa: Boolean(r.seguradora_ativa) },
+    numeroApolice: r.numero_apolice,
+    motivoDecisao: r.motivo_decisao ?? null,
+    decididoEm: r.decidido_em ?? null,
+    submetidoPor: r.submetido_por,
+    criadoEm: r.criado_em,
+    consulta: {
+      consultaId: r.consulta_id,
+      dataHora: r.consulta_data_hora,
+      estado: r.consulta_estado,
+      motivo: r.consulta_motivo ?? null,
+      concluidaEm: r.consulta_concluida_em ?? null,
+      veterinario: r.veterinario_id ? { id: r.veterinario_id, name: r.veterinario_name } : null,
+    },
+    animal: {
+      id: r.animal_id,
+      name: r.animal_name,
+      species: r.animal_species,
+      breed: r.animal_breed,
+      birthDate: r.animal_birth_date,
+      microchip: r.animal_microchip,
+    },
+    tutor: {
+      id: r.tutor_id,
+      name: r.tutor_name,
+      email: r.tutor_email,
+    },
+  };
+}
+
 export async function insertPedidoValidacao({
   consultaId, tutorId, animalId, seguradoraParceiraId, numeroApolice,
   estado, motivoDecisao, decididoEm, submetidoPor,

@@ -2,7 +2,11 @@ import { ForbiddenError, NotFoundError } from '../animais/service.js';
 import { ValidationError, ConflictError, UnprocessableError } from '../consultas/service.js';
 import {
   findConsultaById,
+  findConsultaDocumentoByConsultaId,
+  findConsultaDocumentoPdfByConsultaId,
   findPedidosValidacaoByConsulta,
+  findPedidosValidacaoBySeguradora,
+  findPedidoValidacaoById,
   findSeguradoraParceiraById,
   findTutorSeguroById,
   insertPedidoValidacao,
@@ -154,4 +158,88 @@ export async function listarPedidosValidacao(viewer, consultaId) {
     throw new ForbiddenError('Sem permissão para consultar pedidos de validação.');
   }
   return findPedidosValidacaoByConsulta(consultaId);
+}
+
+export async function listarPedidosValidacaoSeguradora(seguradoraId) {
+  return findPedidosValidacaoBySeguradora(seguradoraId);
+}
+
+export async function obterPedidoValidacaoSeguradora(seguradoraId, pedidoId) {
+  const pedido = await findPedidoValidacaoById(pedidoId);
+  if (!pedido) {
+    throw new NotFoundError('Pedido de validação não encontrado.');
+  }
+  if (pedido.seguradora.id !== seguradoraId) {
+    throw new ForbiddenError('Pedido de validação não pertence a esta seguradora.');
+  }
+
+  let documento = null;
+  const doc = await findConsultaDocumentoByConsultaId(pedido.consultaId);
+  if (doc) {
+    documento = {
+      documentoId: doc.id,
+      versaoTemplate: doc.versao_template,
+      emitidoEm: doc.emitido_em,
+      hashSha256: doc.hash_sha256,
+      downloadUrl: `/api/v1/consultas/${pedido.consultaId}/documento/pdf`,
+    };
+  }
+
+  const dossie = {
+    consulta: {
+      consultaId: pedido.consulta.consultaId,
+      dataHora: pedido.consulta.dataHora,
+      estado: pedido.consulta.estado,
+      motivo: pedido.consulta.motivo,
+      concluidaEm: pedido.consulta.concluidaEm,
+    },
+    animal: pedido.animal,
+    tutor: pedido.tutor,
+    veterinario: pedido.consulta.veterinario,
+    documento,
+  };
+
+  return { pedido, dossie };
+}
+
+export async function registarDecisaoSeguradora(seguradoraId, pedidoId, estado, motivoDecisao) {
+  const pedido = await findPedidoValidacaoById(pedidoId);
+  if (!pedido) {
+    throw new NotFoundError('Pedido de validação não encontrado.');
+  }
+  if (pedido.seguradora.id !== seguradoraId) {
+    throw new ForbiddenError('Pedido de validação não pertence a esta seguradora.');
+  }
+  if (estado !== 'ACEITE' && estado !== 'RECUSADA') {
+    throw new ValidationError('Estado de decisão inválido: deve ser ACEITE ou RECUSADA.');
+  }
+  if (pedido.estado !== 'PENDENTE') {
+    throw new ConflictError('Pedido já foi decidido anteriormente.');
+  }
+
+  const decididoEm = new Date().toISOString();
+  return updatePedidoValidacaoDecision({
+    pedidoId,
+    consultaId: pedido.consultaId,
+    estado,
+    motivoDecisao: motivoDecisao ?? null,
+    decididoEm,
+  });
+}
+
+export async function obterPdfConsultaParaSeguradora(seguradoraId, consultaId) {
+  const pedidos = await findPedidosValidacaoByConsulta(consultaId);
+  const pedido = pedidos.find((p) => p.seguradora.id === seguradoraId);
+  if (!pedido) {
+    throw new NotFoundError('Não existe pedido de validação desta consulta para esta seguradora.');
+  }
+  const doc = await findConsultaDocumentoPdfByConsultaId(consultaId);
+  if (!doc) {
+    throw new NotFoundError('Documento da consulta não encontrado.');
+  }
+  return {
+    filename: `consulta-${consultaId}-documento.pdf`,
+    buffer: doc.pdf_blob,
+    mimeType: doc.mime_type || 'application/pdf',
+  };
 }
