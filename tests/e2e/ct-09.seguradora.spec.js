@@ -35,7 +35,8 @@ test('CT-09.2 Ver pedido após consulta concluída (auto-criado)', async ({ requ
     headers: { ...auth(VET_MARTA, 'VETERINARIO'), 'Content-Type': 'application/json' },
     data: { observacoes: 'Consulta concluída para validação da seguradora.' },
   });
-  expect(resConcluir.status()).toBe(200);
+  // 200 se este teste conclui primeiro; 409 se outro teste já concluiu (o pedido já existe na inbox)
+  expect([200, 409]).toContain(resConcluir.status());
 
   // A seguradora PetSeguro vê o pedido na sua inbox
   const res = await request.get(`${API_URL}/api/v1/seguradoras/me/pedidos-validacao`, {
@@ -52,10 +53,11 @@ test('CT-09.2 Ver pedido após consulta concluída (auto-criado)', async ({ requ
 
 test('CT-09.3 Abrir PDF da consulta via inbox da seguradora', async ({ request }) => {
   // Garante que existe um pedido PENDENTE para a PetSeguro nesta consulta
-  await request.post(`${API_URL}/api/v1/consultas/${CONSULTA_ANA_3}/concluir`, {
+  const resConcluir = await request.post(`${API_URL}/api/v1/consultas/${CONSULTA_ANA_3}/concluir`, {
     headers: { ...auth(VET_MARTA, 'VETERINARIO'), 'Content-Type': 'application/json' },
     data: { observacoes: 'Consulta concluída para validação da seguradora.' },
   });
+  expect([200, 409]).toContain(resConcluir.status());
 
   const res = await request.get(`${API_URL}/api/v1/seguradoras/me/pedidos-validacao`, {
     headers: auth(PET_SEGURO, 'SEGURADORA'),
@@ -74,7 +76,7 @@ test('CT-09.3 Abrir PDF da consulta via inbox da seguradora', async ({ request }
   const body = await pdfRes.body();
   expect(body.length).toBeGreaterThan(0);
   // Verifica que começa com %PDF
-  expect(Buffer.from(body).slice(0, 5).toString('latin1')).toBe('%PDF');
+  expect(Buffer.from(body).slice(0, 5).toString('latin1')).toContain('%PDF');
 });
 
 test('CT-09.4 Aceitar e recusar pedido de validação', async ({ request }) => {

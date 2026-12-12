@@ -15,8 +15,14 @@ export async function getServerSideProps({ req }) {
     return { props: { initial: null, error: 'Sessão não autenticada: é necessário iniciar sessão como seguradora.' } };
   }
 
-  const pedidos = await fetchApi('/api/v1/seguradoras/me/pedidos-validacao', token);
-  return { props: { initial: pedidos || [], error: null } };
+  let pedidos = [];
+  let error = null;
+  try {
+    pedidos = await fetchApi('/api/v1/seguradoras/me/pedidos-validacao', token);
+  } catch (e) {
+    error = e.message;
+  }
+  return { props: { initial: pedidos || [], error: error || null } };
 }
 
 export default function SeguradoraPage({ initial = [], error }) {

@@ -58,17 +58,6 @@ INSERT INTO consultas (id, disponibilidade_id, animal_id, veterinario_id, tutor_
   ('c0c0c0c1-0000-4000-8000-000000000003', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-22 14:00:00', 'Vacinação'),
   ('c0c0c0c1-0000-4000-8000-000000000004', NULL, '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-17 09:30:00', 'Análises de rotina');
 
--- Consulta da Ana (Luna) concluída com documento PDF de suporte ao inbox da seguradora (UC-09.S4).
-UPDATE consultas
-   SET estado = 'CONCLUIDA', concluida_em = '2026-12-09 17:00:00',
-       observacoes_conclusao = 'Consulta concluída. Animal estável, sem alterações clínicas relevantes.'
- WHERE id = 'c0c0c0c1-0000-4000-8000-000000000001';
-
-INSERT INTO consulta_documentos (id, consulta_id, animal_id, veterinario_id, versao_template, emitido_em, hash_sha256, pdf_blob, mime_type) VALUES
-  ('d0d0d0d1-0000-4000-8000-000000000001', 'c0c0c0c1-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'v1.0', '2026-12-09 17:00:00',
-   '52aeb1ba11b30a1dc982211aa15aba86e79cc9333c2521194717e2b0ab759284',
-   X'255044462d312e340a312030206f626a0a3c3c202f54797065202f436174616c6f67202f5061676573203220302052203e3e0a656e646f626a0a322030206f626a0a3c3c202f54797065202f5061676573202f4b696473205b33203020525d202f436f756e742031203e3e0a656e646f626a0a332030206f626a0a3c3c202f54797065202f50616765202f506172656e74203220302052202f4d65646961426f78205b30203020363132203739325d203e3e0a656e646f626a0a787265660a3020340a30303030303030303039203030303030206e200a30303030303030303538203030303030206e200a30303030303030313135203030303030206e200a747261696c65720a3c3c202f53697a652034202f526f6f74203120302052203e3e0a7374617274787265660a3235350a2525454f46',
-   'application/pdf');
 
 INSERT INTO internamentos (id, animal_id, estado, equipa_responsavel, previsao_alta, previsao_alta_observacoes, dispositivo_iot_ativo) VALUES
   ('99999999-9999-4999-8999-999999999999', '11111111-1111-4111-8111-111111111111', 'internado', 'Dra. Marta', '2026-12-01 12:00:00', 'Alta prevista após estabilização dos sinais vitais.', 1);
