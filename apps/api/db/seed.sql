@@ -1,3 +1,4 @@
+DELETE FROM accounts;
 DELETE FROM pedidos_validacao_consulta;
 DELETE FROM evolucao_internamento;
 DELETE FROM alertas;
@@ -21,6 +22,13 @@ INSERT INTO seguradoras_parceiras (id, nome, ativa) VALUES
 
 INSERT INTO admins (id, name, email, password_hash) VALUES
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'Admin MIAU', 'admin@miau.pt', 'scrypt$268dd075c8042d867cf75b4d21e1a57f$4f4a0b808e4a7aaf7c6369ea3eabd902ebc9393b0bfc44bef883604080ad5eefa7c94a08810dcf369e0ec090e95d871333edff816ccebe193cc63c47585fc5c3');
+
+INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto) VALUES
+  ('a1a1a1a1-0001-4001-8001-000000000001', 'ana.tutor@miau.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'TUTOR', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana', '+351910000001'),
+  ('a1a1a1a1-0001-4001-8001-000000000002', 'bruno.tutor@miau.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'TUTOR', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tutor Bruno', '+351910000002'),
+  ('a1a1a1a1-0001-4001-8001-000000000003', 'marta.vet@miau.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'VETERINARIO', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Dra. Marta', NULL),
+  ('a1a1a1a1-0001-4001-8001-000000000004', 'pedro.vet@miau.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'VETERINARIO', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Dr. Pedro', NULL),
+  ('a1a1a1a1-0001-4001-8001-000000000005', 'geral@petseguro.pt', 'scrypt$bWlhdS1kZXYtc2FsdC0wMDAx$oGvsMhMigKoMFc2sa3KXkZo4ShDi9pUdeunbzaKRuMzGR4b3hjEP3yAy7kH6c6PeJisi+YzDn50aS5RnsgyQbg==', 'SEGURADORA', '11111111-aaaa-4bbb-8ccc-111111111111', 'PetSeguro', NULL);
 
 INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana', 'ana.tutor@miau.pt', '+351910000001', '11111111-aaaa-4bbb-8ccc-111111111111', 'AP-ANA-2026-001'),

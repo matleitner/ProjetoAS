@@ -15,8 +15,7 @@ info:
     UC-02.S2 - Marcar consulta veterinária, com exceção de conflito de horário (CT-02.2, BR-02);
     UC-03.S1 - Consultar a telemetria e os parâmetros vitais do animal (CT-03.1, BR-03, RNF-02);
     UC-03.S2 - Consultar o estado de anomalia e os alertas ativos do animal (CT-03.2, BR-03, BR-04, RNF-02);
-    UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01);
-    UC-09.S2 - Administração de contas de veterinário por ADMIN (CT-09.2).
+    UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01).
 
 servers:
   - url: /
@@ -34,21 +33,59 @@ tags:
   - name: seguradora
     description: Submissão e validação de consultas junto de seguradoras parceiras
   - name: auth
-    description: Autenticação de utilizadores
-  - name: admin
-    description: Administração de contas (apenas ADMIN)
+    description: Registo, autenticação e sessão de contas
 
 paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Registar conta de tutor
+      description: >-
+        Cria uma conta com papel TUTOR (UC-09.S1). A password é armazenada apenas
+        como hash seguro. Em caso de sucesso devolve sessão autenticada.
+      operationId: registerTutor
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Conta criada e sessão emitida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email já registado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/auth/login:
     post:
-      tags:
-        - auth
+      tags: [auth]
       summary: Iniciar sessão
       description: >-
-        Autentica um administrador ou um veterinário com email e password.
-        Devolve um JWT com o papel do utilizador. Contas de veterinário
-        desativadas não podem autenticar-se.
+        Autentica uma conta existente por email/password e emite sessão JWT
+        assinada pelo backend (UC-09.S1). Falhas devolvem mensagem genérica.
       operationId: login
+      security: []
       requestBody:
         required: true
         content:
@@ -57,11 +94,11 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Sessão iniciada.
+          description: Sessão emitida.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginResponse'
+                $ref: '#/components/schemas/AuthSession'
         '400':
           description: Pedido inválido.
           content:
@@ -74,8 +111,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '403':
-          description: Conta desativada.
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Obter identidade da sessão autenticada
+      description: Devolve os dados mínimos da conta autenticada (UC-09.S1).
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Identidade da sessão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Terminar sessão
+      description: Termina a sessão autenticada (UC-09.S1). O cliente remove o cookie.
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Sessão terminada.
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
           content:
             application/json:
               schema:
@@ -1389,6 +1478,62 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    RegisterRequest:
+      type: object
+      required: [nome, email, password]
+      properties:
+        nome:
+          type: string
+          example: Tutor Novo
+        email:
+          type: string
+          format: email
+          example: novo.tutor@miau.pt
+        password:
+          type: string
+          format: password
+          example: Segredo123
+        contacto:
+          type: string
+          nullable: true
+          example: '+351910000099'
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    AuthUser:
+      type: object
+      required: [id, nome, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [TUTOR, VETERINARIO, SEGURADORA, ADMIN]
+        contacto:
+          type: string
+          nullable: true
+    AuthSession:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: JWT assinado pelo backend.
+        user:
+          $ref: '#/components/schemas/AuthUser'
     Error:
       type: object
       required:
@@ -1428,50 +1573,6 @@ components:
             conflictsWith:
               type: string
               description: Identificador do agendamento em conflito.
-    LoginRequest:
-      type: object
-      required:
-        - email
-        - password
-      properties:
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-          format: password
-
-    LoginUser:
-      type: object
-      required:
-        - id
-        - name
-        - email
-        - role
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        email:
-          type: string
-          format: email
-        role:
-          type: string
-          enum: [ADMIN, VETERINARIO, TUTOR]
-
-    LoginResponse:
-      type: object
-      required:
-        - token
-        - user
-      properties:
-        token:
-          type: string
-        user:
-          $ref: '#/components/schemas/LoginUser'
-
     VeterinarioAdmin:
       type: object
       required:

@@ -45,6 +45,7 @@ export default function Layout({ children }) {
           <div className="sidebar-foot-box">
             <div className="sidebar-foot-title">ProjetoAS · Grupo 22</div>
             <div className="sidebar-foot-text">Demo académica (AS)</div>
+            <button type="button" className="secondary" style={{marginTop:8}} onClick={() => { document.cookie = 'miau_token=; path=/; max-age=0'; window.location.href = '/login'; }}>Terminar sessão</button>
           </div>
         </div>
       </aside>
