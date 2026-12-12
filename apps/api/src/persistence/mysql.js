@@ -564,9 +564,12 @@ export async function findInternamentoByAnimal(animalId) {
 }
 
 export async function hasVeterinarioAnimalAssociation(veterinarioId, animalId) {
+  // UC-09.S5: associação passa por clínica (animal -> clínica -> médicos).
   const [rows] = await getPool().execute(
-    `SELECT 1 FROM veterinario_animais
-      WHERE veterinario_id = ? AND animal_id = ?
+    `SELECT 1
+       FROM animal_clinicas ac
+       JOIN veterinarios v ON v.clinica_id = ac.clinica_id
+      WHERE v.id = ? AND ac.animal_id = ?
       LIMIT 1`,
     [veterinarioId, animalId],
   );
