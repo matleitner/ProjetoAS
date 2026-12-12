@@ -2,13 +2,14 @@ DELETE FROM pedidos_validacao_consulta;
 DELETE FROM evolucao_internamento;
 DELETE FROM alertas;
 DELETE FROM leituras_telemetria;
-DELETE FROM veterinario_animais;
+DELETE FROM animal_clinicas;
 DELETE FROM internamentos;
 DELETE FROM consultas;
 DELETE FROM clinical_records;
 DELETE FROM tutor_animals;
 DELETE FROM disponibilidades;
 DELETE FROM veterinarios;
+DELETE FROM clinicas;
 DELETE FROM animals;
 DELETE FROM tutors;
 DELETE FROM seguradoras_parceiras;
@@ -36,9 +37,14 @@ INSERT INTO clinical_records (id, animal_id, type, recorded_at, description, vet
   ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', 'record', '2026-03-01 11:00:00', 'Vacinação anual', 'Dra. Marta'),
   ('66666666-6666-4666-8666-666666666666', '22222222-2222-4222-8222-222222222222', 'consultation', '2026-02-20 16:45:00', 'Consulta de acompanhamento', 'Dra. Marta');
 
-INSERT INTO veterinarios (id, name) VALUES
-  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Dra. Marta'),
-  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Dr. Pedro');
+INSERT INTO clinicas (id, nome, cidade) VALUES
+  ('c1c1c1c1-0000-4000-8000-000000000001', 'Veterinário de Lisboa', 'Lisboa'),
+  ('c1c1c1c1-0000-4000-8000-000000000002', 'Vet do Porto', 'Porto');
+
+INSERT INTO veterinarios (id, clinica_id, name) VALUES
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'c1c1c1c1-0000-4000-8000-000000000001', 'Dra. Marta'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', 'c1c1c1c1-0000-4000-8000-000000000001', 'Dr. Rui'),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'c1c1c1c1-0000-4000-8000-000000000002', 'Dr. Pedro');
 
 INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-10 09:00:00'),
@@ -47,7 +53,9 @@ INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
   ('02020202-0202-4202-8202-020202020202', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-11 09:00:00'),
   ('03030303-0303-4303-8303-030303030303', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '2026-12-12 14:00:00'),
   ('04040404-0404-4404-8404-040404040404', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:00:00'),
-  ('05050505-0505-4505-8505-050505050505', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:15:00');
+  ('05050505-0505-4505-8505-050505050505', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:15:00'),
+  ('06060606-0606-4606-8606-060606060606', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', '2026-12-10 11:00:00'),
+  ('07070707-0707-4707-8707-070707070707', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', '2026-12-12 10:00:00');
 
 
 -- Consultas já marcadas (agenda dos veterinários). Horários fora das
@@ -61,8 +69,8 @@ INSERT INTO consultas (id, disponibilidade_id, animal_id, veterinario_id, tutor_
 INSERT INTO internamentos (id, animal_id, estado, equipa_responsavel, previsao_alta, previsao_alta_observacoes, dispositivo_iot_ativo) VALUES
   ('99999999-9999-4999-8999-999999999999', '11111111-1111-4111-8111-111111111111', 'internado', 'Dra. Marta', '2026-12-01 12:00:00', 'Alta prevista após estabilização dos sinais vitais.', 1);
 
-INSERT INTO veterinario_animais (veterinario_id, animal_id) VALUES
-  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '11111111-1111-4111-8111-111111111111');
+INSERT INTO animal_clinicas (animal_id, clinica_id) VALUES
+  ('11111111-1111-4111-8111-111111111111', 'c1c1c1c1-0000-4000-8000-000000000001');
 
 INSERT INTO leituras_telemetria (id, animal_id, recolhida_em, temperatura, frequencia_cardiaca, frequencia_respiratoria, sinais_vitais) VALUES
   ('aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1', '11111111-1111-4111-8111-111111111111', '2026-11-27 10:00:00', 38.50, 92, 24, '{"origem":"sensor-iot"}'),

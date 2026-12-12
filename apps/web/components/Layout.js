@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/consultas', label: 'Marcar consulta', icon: '📅', roles: ['TUTOR'] },
   { href: '/seguro', label: 'Seguro / Validação', icon: '🛡', roles: ['TUTOR'] },
   { href: '/agenda', label: 'Agenda', icon: '🗓', roles: ['VETERINARIO'] },
+  { href: '/disponibilidades', label: 'Disponibilidades', icon: '⏱', roles: ['VETERINARIO'] },
   { href: '/internamentos', label: 'Internamentos', icon: '🏥', roles: ['TUTOR'] },
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
   { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },

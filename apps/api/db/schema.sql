@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS boletins;
 DROP TABLE IF EXISTS limites_alerta;
 DROP TABLE IF EXISTS alertas;
 DROP TABLE IF EXISTS leituras_telemetria;
+DROP TABLE IF EXISTS animal_clinicas;
 DROP TABLE IF EXISTS veterinario_animais;
 DROP TABLE IF EXISTS internamentos;
 DROP TABLE IF EXISTS consultas;
@@ -14,6 +15,7 @@ DROP TABLE IF EXISTS clinical_records;
 DROP TABLE IF EXISTS tutor_animals;
 DROP TABLE IF EXISTS disponibilidades;
 DROP TABLE IF EXISTS veterinarios;
+DROP TABLE IF EXISTS clinicas;
 DROP TABLE IF EXISTS animals;
 DROP TABLE IF EXISTS tutors;
 DROP TABLE IF EXISTS seguradoras_parceiras;
@@ -63,9 +65,17 @@ CREATE TABLE IF NOT EXISTS clinical_records (
   CONSTRAINT fk_clinical_records_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS clinicas (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  nome VARCHAR(120) NOT NULL,
+  cidade VARCHAR(120) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS veterinarios (
   id CHAR(36) NOT NULL PRIMARY KEY,
-  name VARCHAR(120) NOT NULL
+  clinica_id CHAR(36) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  CONSTRAINT fk_veterinarios_clinica FOREIGN KEY (clinica_id) REFERENCES clinicas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS disponibilidades (
@@ -125,12 +135,12 @@ CREATE TABLE IF NOT EXISTS internamentos (
   CONSTRAINT fk_internamento_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS veterinario_animais (
-  veterinario_id CHAR(36) NOT NULL,
-  animal_id CHAR(36) NOT NULL,
-  PRIMARY KEY (veterinario_id, animal_id),
-  CONSTRAINT fk_vet_animais_veterinario FOREIGN KEY (veterinario_id) REFERENCES veterinarios(id) ON DELETE CASCADE,
-  CONSTRAINT fk_vet_animais_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS animal_clinicas (
+  animal_id CHAR(36) NOT NULL PRIMARY KEY,
+  clinica_id CHAR(36) NOT NULL,
+  -- UC-09.S5: um estabelecimento/clínica responsável por animal.
+  CONSTRAINT fk_animal_clinicas_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_animal_clinicas_clinica FOREIGN KEY (clinica_id) REFERENCES clinicas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS leituras_telemetria (
