@@ -32,6 +32,8 @@ tags:
     description: Estado e evolução do internamento do animal
   - name: seguradora
     description: Submissão e validação de consultas junto de seguradoras parceiras
+  - name: tutor
+    description: Perfil do tutor autenticado
 
 paths:
   /api/v1/animais:
@@ -60,6 +62,52 @@ paths:
                   $ref: '#/components/schemas/AnimalSummary'
         '401':
           description: Não autenticado (Token JWT inválido ou em falta).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - animais
+      summary: Registar animal do tutor autenticado
+      description: >-
+        Cria um novo animal e associa-o ao tutor autenticado. (UC-09.S3)
+      operationId: createAnimal
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '201':
+          description: Animal criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (apenas TUTOR).
           content:
             application/json:
               schema:
@@ -108,6 +156,126 @@ paths:
           description: >-
             Forbidden - o tutor autenticado não possui associação com o animal
             (BR-01). Os dados clínicos não são divulgados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - animais
+      summary: Editar animal do tutor autenticado
+      description: >-
+        Atualiza os dados de um animal associado ao tutor autenticado. (UC-09.S3, BR-01)
+      operationId: updateAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: animalId
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '200':
+          description: Animal atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é o tutor dono do animal).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+        - animais
+      summary: Editar animal do tutor autenticado (parcial)
+      description: >-
+        Atualiza os dados de um animal associado ao tutor autenticado. (UC-09.S3, BR-01)
+      operationId: patchAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: animalId
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '200':
+          description: Animal atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é o tutor dono do animal).
           content:
             application/json:
               schema:
@@ -945,6 +1113,96 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Animal ou internamento não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/tutores/me:
+    get:
+      tags:
+        - tutor
+      summary: Consultar perfil do tutor autenticado
+      description: >-
+        Devolve o perfil do tutor autenticado (nome, email, contacto e dados de
+        seguro). (UC-09.S3)
+      operationId: obterPerfilTutor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil do tutor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - tutor
+      summary: Atualizar perfil do tutor autenticado
+      description: >-
+        Atualiza o perfil do tutor autenticado (nome, email, contacto e dados de
+        seguro). Apenas seguradoras parceiras ativas podem ser associadas. (UC-09.S3)
+      operationId: atualizarPerfilTutor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorProfileUpdate'
+      responses:
+        '200':
+          description: Perfil atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Seguradora não parceira/inativa.
           content:
             application/json:
               schema:
@@ -1797,6 +2055,57 @@ components:
           format: uuid
         numeroApolice:
           type: string
+
+    TutorProfileUpdate:
+      type: object
+      required:
+        - name
+        - email
+        - contacto
+        - seguradoraParceiraId
+        - numeroApolice
+      properties:
+        name:
+          type: string
+          description: Nome do tutor.
+        email:
+          type: string
+          format: email
+        contacto:
+          type: string
+        seguradoraParceiraId:
+          type: string
+          format: uuid
+        numeroApolice:
+          type: string
+
+    AnimalUpsertRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        weight:
+          type: number
+          format: float
+          nullable: true
+        microchip:
+          type: string
+          nullable: true
+        clinicalSummary:
+          type: string
+          nullable: true
 
     PedidoValidacao:
       type: object

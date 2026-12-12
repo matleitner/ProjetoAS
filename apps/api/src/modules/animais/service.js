@@ -1,9 +1,11 @@
 import {
+  createAnimalForTutor,
   findAnimalById,
   findAllAnimalsForVeterinario,
   findAnimalsByTutor,
   findClinicalHistory,
   hasTutorAnimalAssociation,
+  updateAnimal as updateAnimalRow,
 } from '../../persistence/mysql.js';
 
 export class ForbiddenError extends Error {
@@ -18,6 +20,60 @@ export class NotFoundError extends Error {
     super(message);
     this.name = 'NotFoundError';
   }
+}
+
+export class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeString(value, { required = false, field = 'campo', max = 255 } = {}) {
+  if (value === undefined || value === null || value === '') {
+    if (required) throw new ValidationError(`${field} é obrigatório.`);
+    return null;
+  }
+  if (typeof value !== 'string') throw new ValidationError(`${field} inválido.`);
+  const trimmed = value.trim();
+  if (required && !trimmed) throw new ValidationError(`${field} é obrigatório.`);
+  if (trimmed.length > max) throw new ValidationError(`${field} é demasiado longo.`);
+  return trimmed || null;
+}
+
+function normalizeBirthDate(value) {
+  const v = normalizeString(value, { required: false, field: 'Data de nascimento', max: 10 });
+  if (v === null) return null;
+  if (!DATE_PATTERN.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) {
+    throw new ValidationError('Data de nascimento inválida (formato AAAA-MM-DD).');
+  }
+  return v;
+}
+
+function normalizeWeight(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0 || n > 9999.99) {
+    throw new ValidationError('Peso inválido.');
+  }
+  return Math.round(n * 100) / 100;
+}
+
+function normalizeAnimalPayload(body, { partial = false } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ValidationError('Payload inválido.');
+  }
+  const name = normalizeString(body.name ?? body.nome, { required: !partial, field: 'Nome', max: 120 });
+  const species = normalizeString(body.species ?? body.especie, { required: false, field: 'Espécie', max: 80 });
+  const breed = normalizeString(body.breed ?? body.raca, { required: false, field: 'Raça', max: 80 });
+  const birthDate = normalizeBirthDate(body.birthDate ?? body.dataNascimento);
+  const weight = normalizeWeight(body.weight ?? body.peso);
+  const microchip = normalizeString(body.microchip, { required: false, field: 'Microchip', max: 64 });
+  const clinicalSummary = normalizeString(body.clinicalSummary ?? body.resumoClinico, { required: false, field: 'Resumo clínico', max: 5000 });
+
+  return { name, species, breed, birthDate, weight, microchip, clinicalSummary };
 }
 
 // Veterinários consultam qualquer animal; tutores só os seus (BR-01).
@@ -54,4 +110,51 @@ export async function listAnimals({ userId, role }) {
     return findAllAnimalsForVeterinario(userId);
   }
   return findAnimalsByTutor(userId);
+}
+
+export async function createAnimal(viewer, body) {
+  if (viewer.role !== 'TUTOR') {
+    throw new ForbiddenError('Apenas tutores podem registar animais.');
+  }
+  const payload = normalizeAnimalPayload(body, { partial: false });
+  if (!payload.name) throw new ValidationError('Nome é obrigatório.');
+
+  return createAnimalForTutor({
+    tutorId: viewer.userId,
+    name: payload.name,
+    species: payload.species,
+    breed: payload.breed,
+    birthDate: payload.birthDate,
+    weight: payload.weight,
+    microchip: payload.microchip,
+    clinicalSummary: payload.clinicalSummary,
+  });
+}
+
+export async function updateAnimal(viewer, animalId, body) {
+  if (viewer.role !== 'TUTOR') {
+    throw new ForbiddenError('Apenas tutores podem editar animais.');
+  }
+  const existing = await findAnimalById(animalId);
+  if (!existing) {
+    throw new NotFoundError('Animal não encontrado.');
+  }
+  const associated = await hasTutorAnimalAssociation(viewer.userId, animalId);
+  if (!associated) {
+    throw new ForbiddenError('Permissão insuficiente para editar este animal.');
+  }
+
+  const payload = normalizeAnimalPayload(body, { partial: false });
+  if (!payload.name) throw new ValidationError('Nome é obrigatório.');
+
+  return updateAnimalRow({
+    animalId,
+    name: payload.name,
+    species: payload.species,
+    breed: payload.breed,
+    birthDate: payload.birthDate,
+    weight: payload.weight,
+    microchip: payload.microchip,
+    clinicalSummary: payload.clinicalSummary,
+  });
 }

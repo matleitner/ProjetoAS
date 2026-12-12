@@ -6,6 +6,7 @@ import { ROLE_LABEL, useSessionRole, visibleFor } from '../lib/sessao.js';
 const LINKS = [
   { href: '/home', label: 'Início', icon: '⌂' },
   { href: '/', label: 'Animais', icon: '🐾' },
+  { href: '/perfil', label: 'Perfil', icon: '👤', roles: ['TUTOR'] },
   { href: '/consultas', label: 'Marcar consulta', icon: '📅', roles: ['TUTOR'] },
   { href: '/seguro', label: 'Seguro / Validação', icon: '🛡', roles: ['TUTOR'] },
   { href: '/agenda', label: 'Agenda', icon: '🗓', roles: ['VETERINARIO'] },
