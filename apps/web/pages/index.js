@@ -37,12 +37,18 @@ export async function getServerSideProps({ req, query }) {
       return { props: { role, animais, animal: null, history: { records: [] }, error: null, empty: true } };
     }
 
-    const [animal, history] = await Promise.all([
+    const [animal, history, clinicaInfo] = await Promise.all([
       fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}`, token),
       fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/historico-clinico`, token),
+      fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/clinica`, token).catch(() => ({ clinica: null })),
     ]);
 
-    return { props: { role, animais, animal, history, error: null, empty: false } };
+    let clinicas = [];
+    if (role === 'TUTOR') {
+      clinicas = await fetchApi('/api/v1/clinicas', token).catch(() => []);
+    }
+
+    return { props: { role, animais, animal, history, clinica: clinicaInfo.clinica ?? null, clinicas, error: null, empty: false } };
   } catch (error) {
     const message = error.status === 403 ? `Acesso negado: ${error.message}` : error.message;
     // If tutor has no animals and requested none, show empty state.
@@ -130,12 +136,64 @@ function AnimalForm({ mode, initial, onCancel, onSaved, submitLabel }) {
   );
 }
 
-export default function AnimaisPage({ role = null, animais = [], animal, history, error, empty }) {
+export default function AnimaisPage({ role = null, animais = [], animal, history, clinica = null, clinicas = [], error, empty }) {
   const router = useRouter();
   const isVet = role === 'VETERINARIO';
   const isTutor = role === 'TUTOR';
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [clinicaAtual, setClinicaAtual] = useState(clinica);
+  const [clinicaSelecionada, setClinicaSelecionada] = useState(clinica?.id ?? '');
+  const [clinicaMsg, setClinicaMsg] = useState(null);
+  const [savingClinica, setSavingClinica] = useState(false);
+
+  async function guardarClinica() {
+    setClinicaMsg(null);
+    const token = readCookie(document.cookie, 'miau_token');
+    if (!token) { setClinicaMsg('Sessão não autenticada.'); return; }
+    if (!clinicaSelecionada) { setClinicaMsg('Selecione uma clínica.'); return; }
+    setSavingClinica(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/animais/${encodeURIComponent(animal.id)}/clinica`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicaId: clinicaSelecionada }),
+      });
+      const body = await safeJson(res);
+      if (!res.ok) { setClinicaMsg(body?.message ?? `Erro (${res.status}).`); return; }
+      setClinicaAtual({ id: body.clinicaId, nome: body.clinicaNome, cidade: body.clinicaCidade ?? null });
+      setClinicaMsg('Clínica associada com sucesso.');
+    } catch (e) {
+      setClinicaMsg(e.message);
+    } finally {
+      setSavingClinica(false);
+    }
+  }
+
+  async function removerClinica() {
+    setClinicaMsg(null);
+    const token = readCookie(document.cookie, 'miau_token');
+    if (!token) { setClinicaMsg('Sessão não autenticada.'); return; }
+    setSavingClinica(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/animais/${encodeURIComponent(animal.id)}/clinica`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok && res.status !== 204) {
+        const body = await safeJson(res);
+        setClinicaMsg(body?.message ?? `Erro (${res.status}).`);
+        return;
+      }
+      setClinicaAtual(null);
+      setClinicaSelecionada('');
+      setClinicaMsg('Clínica desassociada.');
+    } catch (e) {
+      setClinicaMsg(e.message);
+    } finally {
+      setSavingClinica(false);
+    }
+  }
 
   if (error) {
     return (
@@ -241,6 +299,8 @@ export default function AnimaisPage({ role = null, animais = [], animal, history
           <dd>{animal.weight !== null && animal.weight !== undefined ? `${animal.weight} kg` : '—'}</dd>
           <dt>Microchip</dt>
           <dd>{animal.microchip || '—'}</dd>
+          <dt>Clínica / estabelecimento</dt>
+          <dd data-testid="clinica-associada">{clinicaAtual ? `${clinicaAtual.nome}${clinicaAtual.cidade ? ` (${clinicaAtual.cidade})` : ''}` : 'Nenhuma clínica associada'}</dd>
         </dl>
         <p style={{ marginTop: 12 }}>{animal.clinicalSummary || 'Sem resumo clínico.'}</p>
         <div className="actions">
@@ -263,6 +323,31 @@ export default function AnimaisPage({ role = null, animais = [], animal, history
           </div>
         )}
       </section>
+
+      {isTutor && (
+        <section aria-labelledby="clinica-responsavel" className="card">
+          <h2 id="clinica-responsavel">Clínica / estabelecimento</h2>
+          <p className="meta">Selecione a clínica responsável por este animal. A marcação mostrará apenas os médicos e horários dessa clínica.</p>
+          <div className="inline-form" style={{ marginTop: 10 }}>
+            <label htmlFor="clinicaSelect" className="sr-only">Clínica</label>
+            <select id="clinicaSelect" data-testid="clinica-select" value={clinicaSelecionada} onChange={(e) => setClinicaSelecionada(e.target.value)}>
+              <option value="">Selecionar clínica…</option>
+              {clinicas.map((c) => (
+                <option key={c.id} value={c.id}>{c.nome}{c.cidade ? ` (${c.cidade})` : ''} — {c.totalVeterinarios ?? 0} médico(s)</option>
+              ))}
+            </select>
+            <button type="button" data-testid="clinica-associar" onClick={guardarClinica} disabled={savingClinica || !clinicaSelecionada}>
+              {savingClinica ? 'A guardar…' : 'Associar clínica'}
+            </button>
+            {clinicaAtual && (
+              <button type="button" className="secondary-link" data-testid="clinica-desassociar" onClick={removerClinica} disabled={savingClinica}>
+                Remover associação
+              </button>
+            )}
+          </div>
+          {clinicaMsg && <p role="status" data-testid="clinica-msg" style={{ marginTop: 10 }}>{clinicaMsg}</p>}
+        </section>
+      )}
 
       <section aria-labelledby="historico-clinico" className="card">
         <h2 id="historico-clinico">Histórico clínico</h2>

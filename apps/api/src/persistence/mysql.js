@@ -74,8 +74,11 @@ export async function findAllAnimalsForVeterinario(veterinarioId) {
             (SELECT GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ', ')
                FROM tutor_animals ta JOIN tutors t ON t.id = ta.tutor_id
               WHERE ta.animal_id = a.id) AS tutorName,
-            EXISTS (SELECT 1 FROM veterinario_animais va
-                     WHERE va.animal_id = a.id AND va.veterinario_id = ?) AS associado
+            EXISTS (
+              SELECT 1 FROM animal_clinicas ac
+              JOIN veterinarios v ON v.clinica_id = ac.clinica_id
+              WHERE ac.animal_id = a.id AND v.id = ?
+            ) AS associado
        FROM animals a
       ORDER BY a.name`,
     [veterinarioId],
@@ -192,6 +195,131 @@ export async function findVeterinarioById(veterinarioId) {
   return rows[0] ?? null;
 }
 
+export async function findAllVeterinarios() {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, clinica_id FROM veterinarios ORDER BY name ASC',
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, clinicaId: r.clinica_id }));
+}
+
+export async function findAllClinicas() {
+  const [rows] = await getPool().execute(
+    `SELECT c.id, c.nome, c.cidade,
+            (SELECT COUNT(*) FROM veterinarios v WHERE v.clinica_id = c.id) AS totalVeterinarios
+       FROM clinicas c
+      ORDER BY c.nome ASC`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    nome: r.nome,
+    cidade: r.cidade,
+    totalVeterinarios: Number(r.totalVeterinarios),
+  }));
+}
+
+export async function findClinicaById(clinicaId) {
+  const [rows] = await getPool().execute(
+    'SELECT id, nome, cidade FROM clinicas WHERE id = ? LIMIT 1',
+    [clinicaId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findClinicaAssociadaAoAnimal(animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT c.id, c.nome, c.cidade
+       FROM animal_clinicas ac
+       JOIN clinicas c ON c.id = ac.clinica_id
+      WHERE ac.animal_id = ?
+      LIMIT 1`,
+    [animalId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findVeterinariosByClinica(clinicaId) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, clinica_id FROM veterinarios WHERE clinica_id = ? ORDER BY name ASC',
+    [clinicaId],
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, clinicaId: r.clinica_id }));
+}
+
+export async function upsertAnimalClinica({ animalId, clinicaId }) {
+  // UC-09.S5: uma clínica responsável por animal.
+  await getPool().execute(
+    `INSERT INTO animal_clinicas (animal_id, clinica_id) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE clinica_id = VALUES(clinica_id)`,
+    [animalId, clinicaId],
+  );
+}
+
+export async function deleteAnimalClinica(animalId) {
+  const [result] = await getPool().execute(
+    'DELETE FROM animal_clinicas WHERE animal_id = ?',
+    [animalId],
+  );
+  return result.affectedRows > 0;
+}
+
+export async function findDisponibilidadesByVeterinario(veterinarioId) {
+  const [rows] = await getPool().execute(
+    `SELECT d.id, d.veterinario_id,
+            DATE_FORMAT(d.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora,
+            c.id AS consulta_id
+       FROM disponibilidades d
+       LEFT JOIN consultas c ON c.disponibilidade_id = d.id
+      WHERE d.veterinario_id = ?
+      ORDER BY d.data_hora ASC`,
+    [veterinarioId],
+  );
+  return rows.map((row) => ({
+    disponibilidadeId: row.id,
+    veterinarioId: row.veterinario_id,
+    dataHora: row.data_hora,
+    ocupada: Boolean(row.consulta_id),
+  }));
+}
+
+export async function insertDisponibilidade({ veterinarioId, dataHora }) {
+  const id = randomUUID();
+  const storedDataHora = dataHora.replace('T', ' ').replace('Z', '');
+  await getPool().execute(
+    'INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES (?, ?, ?)',
+    [id, veterinarioId, storedDataHora],
+  );
+  return { disponibilidadeId: id, veterinarioId, dataHora };
+}
+
+export async function findDisponibilidadeById(disponibilidadeId) {
+  const [rows] = await getPool().execute(
+    `SELECT d.id, d.veterinario_id,
+            DATE_FORMAT(d.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora,
+            c.id AS consulta_id
+       FROM disponibilidades d
+       LEFT JOIN consultas c ON c.disponibilidade_id = d.id
+      WHERE d.id = ?
+      LIMIT 1`,
+    [disponibilidadeId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    disponibilidadeId: row.id,
+    veterinarioId: row.veterinario_id,
+    dataHora: row.data_hora,
+    ocupada: Boolean(row.consulta_id),
+  };
+}
+
+export async function deleteDisponibilidade(disponibilidadeId) {
+  const [result] = await getPool().execute(
+    'DELETE FROM disponibilidades WHERE id = ?',
+    [disponibilidadeId],
+  );
+  return result.affectedRows > 0;
+}
+
 export async function findAvailableSlots(filters = {}) {
   const conditions = ['c.id IS NULL'];
   const params = [];
@@ -200,15 +328,16 @@ export async function findAvailableSlots(filters = {}) {
     conditions.push('d.veterinario_id = ?');
     params.push(filters.veterinarioId);
   }
-  if (filters.animalId) {
-    conditions.push('EXISTS (SELECT 1 FROM tutor_animals ta WHERE ta.animal_id = ?)');
-    params.push(filters.animalId);
+  if (filters.clinicaId) {
+    conditions.push('v.clinica_id = ?');
+    params.push(filters.clinicaId);
   }
 
   const [rows] = await getPool().execute(
-    `SELECT d.id, d.veterinario_id,
+    `SELECT d.id, d.veterinario_id, v.clinica_id, v.name AS veterinario_nome,
             DATE_FORMAT(d.data_hora, '${SLOT_DATE_FORMAT}') AS data_hora
        FROM disponibilidades d
+       JOIN veterinarios v ON v.id = d.veterinario_id
        LEFT JOIN consultas c ON c.disponibilidade_id = d.id
       WHERE ${conditions.join(' AND ')}
       ORDER BY d.data_hora ASC`,
@@ -219,6 +348,8 @@ export async function findAvailableSlots(filters = {}) {
     consultaId: row.id,
     animalId: null,
     veterinarioId: row.veterinario_id,
+    veterinarioNome: row.veterinario_nome,
+    clinicaId: row.clinica_id,
     dataHora: row.data_hora,
   }));
 }
@@ -433,9 +564,12 @@ export async function findInternamentoByAnimal(animalId) {
 }
 
 export async function hasVeterinarioAnimalAssociation(veterinarioId, animalId) {
+  // UC-09.S5: associação passa por clínica (animal -> clínica -> médicos).
   const [rows] = await getPool().execute(
-    `SELECT 1 FROM veterinario_animais
-      WHERE veterinario_id = ? AND animal_id = ?
+    `SELECT 1
+       FROM animal_clinicas ac
+       JOIN veterinarios v ON v.clinica_id = ac.clinica_id
+      WHERE v.id = ? AND ac.animal_id = ?
       LIMIT 1`,
     [veterinarioId, animalId],
   );

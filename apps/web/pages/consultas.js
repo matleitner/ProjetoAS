@@ -3,35 +3,41 @@ import Link from 'next/link';
 import { API_BASE_URL, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
 import { diaLisboa, formatDataHora, formatDiaSemana, formatHora } from '../lib/datas.js';
 
-const VETERINARIOS = {
-  'cccccccc-cccc-4ccc-8ccc-cccccccccccc': 'Dra. Marta',
-  'dddddddd-dddd-4ddd-8ddd-dddddddddddd': 'Dr. Pedro',
-};
 const MOTIVO_PADRAO = 'Consulta de rotina';
 
 const slotKey = (slot) => `${slot.veterinarioId}|${slot.dataHora}`;
-const nomeVet = (id) => VETERINARIOS[id] ?? 'Veterinário';
+const nomeVet = (slotOrId, slots = []) => {
+  if (typeof slotOrId === 'object' && slotOrId) return slotOrId.veterinarioNome ?? 'Médico veterinário';
+  const found = slots.find((s) => s.veterinarioId === slotOrId);
+  return found?.veterinarioNome ?? 'Médico veterinário';
+};
 
 async function fetchSlotsLivres(token, animalId) {
   const consultas = await fetchApi(`/api/v1/consultas?animalId=${encodeURIComponent(animalId)}`, token);
   return consultas.filter((item) => item.animalId === null);
 }
 
-export async function getServerSideProps({ req }) {
+export async function getServerSideProps({ req, query }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
   if (!token) {
-    return { props: { animais: [], slots: [], error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
+    return { props: { animais: [], slots: [], selectedAnimalId: null, clinica: null, error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
   }
 
   let animais = [];
   try {
     animais = await fetchAnimais(token);
     if (animais.length === 0) {
-      return { props: { animais, slots: [], error: 'Não existem animais associados a esta conta.' } };
+      return { props: { animais, slots: [], selectedAnimalId: null, clinica: null, error: 'Não existem animais associados a esta conta.' } };
     }
-    return { props: { animais, slots: await fetchSlotsLivres(token, animais[0].id), error: null } };
+    const requested = typeof query.animalId === 'string' ? query.animalId : null;
+    const selected = animais.find((a) => a.id === requested) ?? animais[0];
+    const [slots, clinicaInfo] = await Promise.all([
+      fetchSlotsLivres(token, selected.id),
+      fetchApi(`/api/v1/animais/${encodeURIComponent(selected.id)}/clinica`, token).catch(() => ({ clinica: null })),
+    ]);
+    return { props: { animais, slots, selectedAnimalId: selected.id, clinica: clinicaInfo.clinica ?? null, error: null } };
   } catch (error) {
-    return { props: { animais, slots: [], error: error.message } };
+    return { props: { animais, slots: [], selectedAnimalId: animais[0]?.id ?? null, clinica: null, error: error.message } };
   }
 }
 
@@ -70,7 +76,7 @@ function SlotPicker({ slots, selected, onSelect, labelledBy }) {
                   onClick={() => onSelect(key)}
                 >
                   <strong>{formatHora(slot.dataHora)}</strong>
-                  <span>{nomeVet(slot.veterinarioId)}</span>
+                  <span>{slot.veterinarioNome ?? nomeVet(slot.veterinarioId, slots)}</span>
                 </button>
               );
             })}
@@ -81,9 +87,10 @@ function SlotPicker({ slots, selected, onSelect, labelledBy }) {
   );
 }
 
-export default function ConsultasPage({ animais, slots, error }) {
-  const [animalId, setAnimalId] = useState(animais[0]?.id ?? '');
+export default function ConsultasPage({ animais, slots, selectedAnimalId, clinica, error }) {
+  const [animalId, setAnimalId] = useState(selectedAnimalId ?? animais[0]?.id ?? '');
   const [availableSlots, setAvailableSlots] = useState(slots);
+  const [clinicaAssociada, setClinicaAssociada] = useState(clinica);
   const [selected, setSelected] = useState('');
   const [motivo, setMotivo] = useState('');
   const [confirmation, setConfirmation] = useState(null);
@@ -98,6 +105,27 @@ export default function ConsultasPage({ animais, slots, error }) {
     setSelected(key);
     setConflict(null);
     setMessage(null);
+  }
+
+  async function handleAnimalChange(nextAnimalId) {
+    setAnimalId(nextAnimalId);
+    setSelected('');
+    setConflict(null);
+    setMessage(null);
+    const token = readCookie(document.cookie, 'miau_token');
+    if (!token) return;
+    try {
+      const [nextSlots, clinicaInfo] = await Promise.all([
+        fetchSlotsLivres(token, nextAnimalId),
+        fetchApi(`/api/v1/animais/${encodeURIComponent(nextAnimalId)}/clinica`, token).catch(() => ({ clinica: null })),
+      ]);
+      setAvailableSlots(nextSlots);
+      setClinicaAssociada(clinicaInfo.clinica ?? null);
+    } catch (e) {
+      setMessage(e.message);
+      setAvailableSlots([]);
+      setClinicaAssociada(null);
+    }
   }
 
   async function handleSubmit(event) {
@@ -143,7 +171,7 @@ export default function ConsultasPage({ animais, slots, error }) {
         return;
       }
 
-      setConfirmation({ ...body, animalName: animal?.name, motivo: motivo.trim() || MOTIVO_PADRAO });
+      setConfirmation({ ...body, animalName: animal?.name, motivo: motivo.trim() || MOTIVO_PADRAO, veterinarioNome: escolhido?.veterinarioNome ?? nomeVet(body.veterinarioId, availableSlots) });
       setAvailableSlots((prev) => prev.filter((slot) => slotKey(slot) !== selected));
       setSelected('');
       setMotivo('');
@@ -175,7 +203,7 @@ export default function ConsultasPage({ animais, slots, error }) {
           <dl className="booking-summary-list">
             <dt>Animal</dt><dd>{confirmation.animalName}</dd>
             <dt>Quando</dt><dd>{formatDataHora(confirmation.dataHora)}</dd>
-            <dt>Veterinário</dt><dd>{nomeVet(confirmation.veterinarioId)}</dd>
+            <dt>Veterinário</dt><dd>{confirmation.veterinarioNome ?? nomeVet(confirmation.veterinarioId, availableSlots)}</dd>
             <dt>Motivo</dt><dd>{confirmation.motivo}</dd>
           </dl>
           <div className="actions" style={{ justifyContent: 'center' }}>
@@ -199,11 +227,16 @@ export default function ConsultasPage({ animais, slots, error }) {
           <section className="card">
             <h2><span className="step">1</span> Animal</h2>
             <label htmlFor="animal" className="sr-only">Animal</label>
-            <select id="animal" value={animalId} onChange={(event) => setAnimalId(event.target.value)}>
+            <select id="animal" value={animalId} onChange={(event) => handleAnimalChange(event.target.value)}>
               {animais.map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
             </select>
+            <p className="meta" data-testid="clinica-associada-consulta" style={{ marginTop: 8 }}>
+              {clinicaAssociada
+                ? <>Clínica associada: <strong>{clinicaAssociada.nome}{clinicaAssociada.cidade ? ` (${clinicaAssociada.cidade})` : ''}</strong>. A mostrar médicos e horários desta clínica.</>
+                : <>Sem clínica associada. <Link href={`/?animalId=${animalId}`}>Associar clínica no perfil do animal</Link> para ver horários específicos.</>}
+            </p>
           </section>
 
           <section className="card">
@@ -216,7 +249,7 @@ export default function ConsultasPage({ animais, slots, error }) {
                   {availableSlots.slice(0, 4).map((slot) => (
                     <li key={slotKey(slot)}>
                       <button type="button" className="link-button" onClick={() => escolher(slotKey(slot))}>
-                        {formatDataHora(slot.dataHora)} — {nomeVet(slot.veterinarioId)}
+                        {formatDataHora(slot.dataHora)} — {slot.veterinarioNome ?? nomeVet(slot.veterinarioId, availableSlots)}
                       </button>
                     </li>
                   ))}
@@ -245,7 +278,7 @@ export default function ConsultasPage({ animais, slots, error }) {
             <dt>Animal</dt><dd>{animal?.name ?? '—'}</dd>
             <dt>Dia</dt><dd>{escolhido ? formatDiaSemana(escolhido.dataHora) : '—'}</dd>
             <dt>Hora</dt><dd>{escolhido ? formatHora(escolhido.dataHora) : '—'}</dd>
-            <dt>Veterinário</dt><dd>{escolhido ? nomeVet(escolhido.veterinarioId) : '—'}</dd>
+            <dt>Veterinário</dt><dd>{escolhido ? (escolhido.veterinarioNome ?? nomeVet(escolhido.veterinarioId, availableSlots)) : '—'}</dd>
             <dt>Motivo</dt><dd>{motivo.trim() || MOTIVO_PADRAO}</dd>
           </dl>
           {message && <p role="alert" style={{ marginTop: 12 }}>{message}</p>}
