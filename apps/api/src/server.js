@@ -21,12 +21,12 @@ const server = http.createServer(async (req, res) => {
       || await handleAgendaRoutes(req, res, url);
 
     if (!handled) {
-      sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, corsHeaders());
+      sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, corsHeaders(req));
     }
   } catch (error) {
     console.error('Erro não tratado na API:', error);
     if (!res.headersSent) {
-      sendError(res, 500, 'Internal Server Error', 'Erro interno do servidor.', undefined, corsHeaders());
+      sendError(res, 500, 'Internal Server Error', 'Erro interno do servidor.', undefined, corsHeaders(req));
     } else {
       res.end();
     }

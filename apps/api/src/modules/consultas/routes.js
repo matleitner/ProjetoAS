@@ -45,7 +45,7 @@ function sendJson(res, status, payload, headers) {
 }
 
 export async function handleConsultasRoutes(req, res, url) {
-  const headers = corsHeaders();
+  const headers = corsHeaders(req);
   const concluirMatch = CONCLUIR_ROUTE.exec(url.pathname);
   const documentoPdfMatch = DOCUMENTO_PDF_ROUTE.exec(url.pathname);
   const documentoMatch = DOCUMENTO_ROUTE.exec(url.pathname);

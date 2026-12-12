@@ -16,7 +16,7 @@ async function readJsonBody(req) {
 }
 
 export async function handleBoletimRoutes(req, res, url) {
-  const headers = corsHeaders();
+  const headers = corsHeaders(req);
   const match = ROUTE.exec(url.pathname);
   if (!match) return false;
 
