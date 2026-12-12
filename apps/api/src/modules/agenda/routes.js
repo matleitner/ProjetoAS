@@ -8,7 +8,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 // Agenda do veterinário autenticado: as consultas marcadas consigo.
 export async function handleAgendaRoutes(req, res, url) {
-  const headers = corsHeaders();
+  const headers = corsHeaders(req);
   if (!AGENDA_ROUTE.test(url.pathname)) {
     return false;
   }

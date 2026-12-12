@@ -413,6 +413,179 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/consultas/{consultaId}/concluir:
+    post:
+      tags:
+        - consultas
+      summary: Concluir consulta e gerar documento PDF
+      description: >-
+        Permite ao médico veterinário autenticado concluir uma consulta agendada
+        que lhe pertença, registando observações de conclusão e gerando um
+        documento PDF padrão MIAU (snapshot imutável). (UC-02.S3, CT-02.3/CT-02.4, BR-01, RNF-01)
+      operationId: concluirConsulta
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consultaId
+          in: path
+          required: true
+          description: Identificador da consulta.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConcluirConsultaRequest'
+      responses:
+        '200':
+          description: Consulta concluída e documento PDF gerado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaConclusaoResponse'
+        '400':
+          description: Pedido inválido (ex.: observações em falta).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é veterinário dono da consulta).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Consulta não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Consulta já concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/consultas/{consultaId}/documento:
+    get:
+      tags:
+        - consultas
+      summary: Obter metadados do documento da consulta
+      description: >-
+        Devolve os metadados do documento PDF gerado na conclusão da consulta,
+        para utilizadores autorizados (veterinário da consulta ou tutor associado).
+      operationId: getConsultaDocumento
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consultaId
+          in: path
+          required: true
+          description: Identificador da consulta.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Metadados do documento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultaDocumento'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Consulta ou documento não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/consultas/{consultaId}/documento/pdf:
+    get:
+      tags:
+        - consultas
+      summary: Descarregar PDF do documento da consulta
+      description: >-
+        Devolve o PDF padrão MIAU (imutável) gerado na conclusão da consulta,
+        para utilizadores autorizados.
+      operationId: getConsultaDocumentoPdf
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consultaId
+          in: path
+          required: true
+          description: Identificador da consulta.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Documento PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Consulta ou documento não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais/{id}/telemetria:
     get:
       tags:
@@ -1007,6 +1180,73 @@ components:
         dataHora:
           type: string
           format: date-time
+        estado:
+          type: string
+          enum: [AGENDADA, CONCLUIDA]
+        motivo:
+          type: string
+          nullable: true
+        observacoesConclusao:
+          type: string
+          nullable: true
+        concluidaEm:
+          type: string
+          format: date-time
+          nullable: true
+    ConcluirConsultaRequest:
+      type: object
+      required:
+        - observacoes
+      properties:
+        observacoes:
+          type: string
+          description: Observações/notas de conclusão da consulta.
+          minLength: 1
+    ConsultaDocumento:
+      type: object
+      required:
+        - documentoId
+        - consultaId
+        - animalId
+        - versaoTemplate
+        - emitidoEm
+        - estado
+      properties:
+        documentoId:
+          type: string
+          format: uuid
+        consultaId:
+          type: string
+          format: uuid
+        animalId:
+          type: string
+          format: uuid
+        versaoTemplate:
+          type: string
+          example: miau-consulta-v1
+        emitidoEm:
+          type: string
+          format: date-time
+        emitidoPor:
+          type: string
+          format: uuid
+        hashSha256:
+          type: string
+        estado:
+          type: string
+          enum: [CONCLUIDA]
+        downloadUrl:
+          type: string
+    ConsultaConclusaoResponse:
+      type: object
+      required:
+        - consulta
+        - documento
+      properties:
+        consulta:
+          $ref: '#/components/schemas/ConsultaResponse'
+        documento:
+          $ref: '#/components/schemas/ConsultaDocumento'
     Alert:
       type: object
       required:

@@ -49,7 +49,7 @@ async function readJsonBody(req) {
 }
 
 export async function handleMonitorizacaoRoutes(req, res, url) {
-  const headers = corsHeaders();
+  const headers = corsHeaders(req);
   const telemetriaMatch = TELEMETRIA_ROUTE.exec(url.pathname);
   const alertasMatch = ALERTAS_ROUTE.exec(url.pathname);
   const limitesMatch = LIMITES_ROUTE.exec(url.pathname);

@@ -1,15 +1,20 @@
 import { ForbiddenError, NotFoundError } from '../animais/service.js';
 import {
+  concluirConsultaComDocumento,
   findAnimalById,
   findAvailableSlot,
   findAvailableSlots,
   findBookedConsultas,
   findBookedSlotsForVeterinario,
+  findConsultaById,
+  findConsultaDocumentoByConsultaId,
+  findConsultaDocumentoPdfByConsultaId,
   findVeterinarioById,
   hasTutorAnimalAssociation,
   insertConsulta,
   slotExists,
 } from '../../persistence/mysql.js';
+import { buildConsultaDocumentoSnapshot, hashPdf, renderConsultaPdf } from './pdf.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
@@ -98,4 +103,146 @@ export async function createConsulta(tutorId, body) {
   }
 
   return insertConsulta({ tutorId, animalId, veterinarioId, dataHora, motivo, slotId: slot.id });
+}
+
+
+function ensureUuid(value) {
+  return UUID_PATTERN.test(value ?? '');
+}
+
+export async function concluirConsulta({ role, veterinarioId, consultaId, observacoes }) {
+  if (role !== 'VETERINARIO') {
+    throw new ForbiddenError('Apenas médicos veterinários podem concluir consultas.');
+  }
+  if (!ensureUuid(consultaId)) {
+    throw new NotFoundError('Consulta não encontrada.');
+  }
+  if (typeof observacoes !== 'string' || !observacoes.trim()) {
+    throw new ValidationError('As observações de conclusão são obrigatórias.');
+  }
+
+  const consulta = await findConsultaById(consultaId);
+  if (!consulta) {
+    throw new NotFoundError('Consulta não encontrada.');
+  }
+  if (consulta.veterinario_id !== veterinarioId) {
+    throw new ForbiddenError('Sem permissão para concluir esta consulta.');
+  }
+  if (consulta.estado === 'CONCLUIDA') {
+    throw new ConflictError('A consulta já se encontra concluída.');
+  }
+
+  const concluidaEm = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const snapshotBase = {
+    ...consulta,
+    observacoes_conclusao: observacoes.trim(),
+    concluida_em: concluidaEm,
+  };
+  const snapshot = buildConsultaDocumentoSnapshot(snapshotBase);
+  snapshot.emitidoEm = concluidaEm; // alinhado com a conclusão
+  const pdfBuffer = renderConsultaPdf(snapshot);
+  const hashSha256 = hashPdf(pdfBuffer);
+
+  const result = await concluirConsultaComDocumento({
+    consultaId,
+    observacoes: observacoes.trim(),
+    concluidaEm,
+    documento: {
+      id: snapshot.documentoId,
+      animalId: consulta.animal_id,
+      veterinarioId: consulta.veterinario_id,
+      versaoTemplate: snapshot.versaoTemplate,
+      emitidoEm: concluidaEm,
+      hashSha256,
+      pdfBlob: pdfBuffer,
+      mimeType: 'application/pdf',
+    },
+  });
+
+  if (!result.updated) {
+    // race/idempotency guard
+    const fresh = await findConsultaById(consultaId);
+    if (fresh?.estado === 'CONCLUIDA') {
+      throw new ConflictError('A consulta já se encontra concluída.');
+    }
+    throw new ConflictError('Não foi possível concluir a consulta.');
+  }
+
+  return {
+    consulta: {
+      consultaId: consulta.id,
+      animalId: consulta.animal_id,
+      veterinarioId: consulta.veterinario_id,
+      dataHora: consulta.data_hora,
+      motivo: consulta.motivo ?? null,
+      estado: 'CONCLUIDA',
+      observacoesConclusao: observacoes.trim(),
+      concluidaEm,
+    },
+    documento: {
+      documentoId: snapshot.documentoId,
+      consultaId,
+      animalId: consulta.animal_id,
+      versaoTemplate: snapshot.versaoTemplate,
+      emitidoEm: concluidaEm,
+      emitidoPor: consulta.veterinario_id,
+      hashSha256,
+      estado: 'CONCLUIDA',
+      downloadUrl: `/api/v1/consultas/${consultaId}/documento/pdf`,
+    },
+  };
+}
+
+async function assertPodeAcederDocumento(auth, consulta) {
+  if (auth.role === 'VETERINARIO') {
+    if (consulta.veterinario_id !== auth.tutorId) {
+      throw new ForbiddenError('Sem permissão para aceder ao documento desta consulta.');
+    }
+    return;
+  }
+  if (auth.role === 'TUTOR') {
+    if (!(await hasTutorAnimalAssociation(auth.tutorId, consulta.animal_id))) {
+      throw new ForbiddenError('Sem permissão para aceder ao documento desta consulta.');
+    }
+    return;
+  }
+  throw new ForbiddenError('Sem permissão para aceder ao documento desta consulta.');
+}
+
+export async function getConsultaDocumento(auth, consultaId) {
+  if (!ensureUuid(consultaId)) {
+    throw new NotFoundError('Consulta não encontrada.');
+  }
+  const consulta = await findConsultaById(consultaId);
+  if (!consulta) throw new NotFoundError('Consulta não encontrada.');
+  await assertPodeAcederDocumento(auth, consulta);
+  const doc = await findConsultaDocumentoByConsultaId(consultaId);
+  if (!doc) throw new NotFoundError('Documento da consulta não encontrado.');
+  return {
+    documentoId: doc.id,
+    consultaId: doc.consulta_id,
+    animalId: doc.animal_id,
+    versaoTemplate: doc.versao_template,
+    emitidoEm: doc.emitido_em,
+    emitidoPor: doc.veterinario_id,
+    hashSha256: doc.hash_sha256,
+    estado: 'CONCLUIDA',
+    downloadUrl: `/api/v1/consultas/${consultaId}/documento/pdf`,
+  };
+}
+
+export async function getConsultaDocumentoPdf(auth, consultaId) {
+  if (!ensureUuid(consultaId)) {
+    throw new NotFoundError('Consulta não encontrada.');
+  }
+  const consulta = await findConsultaById(consultaId);
+  if (!consulta) throw new NotFoundError('Consulta não encontrada.');
+  await assertPodeAcederDocumento(auth, consulta);
+  const doc = await findConsultaDocumentoPdfByConsultaId(consultaId);
+  if (!doc) throw new NotFoundError('Documento da consulta não encontrado.');
+  return {
+    filename: `consulta-${consultaId}-documento.pdf`,
+    buffer: doc.pdf_blob,
+    mimeType: doc.mime_type || 'application/pdf',
+  };
 }
