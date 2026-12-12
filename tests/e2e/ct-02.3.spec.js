@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API_URL, makeToken, makeVetToken } from './fixtures.js';
+import { API_URL, makeVetToken } from './fixtures.js';
 
 const CONSULTA_ID = 'c0c0c0c1-0000-4000-8000-000000000001'; // Marta/Luna, AGENDADA (seed)
 
