@@ -672,6 +672,56 @@ export async function updateTutorSeguro({ tutorId, email, contacto, seguradoraPa
   return findTutorSeguroById(tutorId);
 }
 
+export async function findTutorProfileById(tutorId) {
+  // Same shape as seguro profile; kept explicit for UC-09.S3 profile endpoint.
+  return findTutorSeguroById(tutorId);
+}
+
+export async function updateTutorProfile({ tutorId, name, email, contacto, seguradoraParceiraId, numeroApolice }) {
+  await getPool().execute(
+    `UPDATE tutors
+        SET name = ?, email = ?, contacto = ?, seguradora_parceira_id = ?, numero_apolice = ?
+      WHERE id = ?`,
+    [name, email, contacto, seguradoraParceiraId, numeroApolice, tutorId]
+  );
+  return findTutorProfileById(tutorId);
+}
+
+export async function createAnimalForTutor({ tutorId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  const conn = await getPool().getConnection();
+  const id = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO animals (id, name, species, breed, birth_date, weight, microchip, clinical_summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, name, species, breed, birthDate, weight, microchip, clinicalSummary]
+    );
+    await conn.execute(
+      `INSERT INTO tutor_animals (tutor_id, animal_id) VALUES (?, ?)`,
+      [tutorId, id]
+    );
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return findAnimalById(id);
+}
+
+export async function updateAnimal({ animalId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  await getPool().execute(
+    `UPDATE animals
+        SET name = ?, species = ?, breed = ?, birth_date = ?, weight = ?, microchip = ?, clinical_summary = ?
+      WHERE id = ?`,
+    [name, species, breed, birthDate, weight, microchip, clinicalSummary, animalId]
+  );
+  return findAnimalById(animalId);
+}
+
+
 export async function findPedidosValidacaoByConsulta(consultaId) {
   const [rows] = await getPool().execute(
     `SELECT p.id, p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,

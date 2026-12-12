@@ -1,12 +1,16 @@
 import { AuthError, verifyBearerToken } from '../../auth/jwt.js';
 import { config } from '../../config.js';
 import { sendError } from '../../http.js';
+import { UnprocessableError } from '../consultas/service.js';
 import {
   ForbiddenError,
   NotFoundError,
+  ValidationError,
+  createAnimal,
   getAnimalDetails,
   getClinicalHistory,
   listAnimals,
+  updateAnimal,
 } from './service.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -42,6 +46,14 @@ export function corsHeaders(req) {
   };
 }
 
+async function readJsonBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { throw new ValidationError('Payload JSON inválido.'); }
+}
+
 export async function handleAnimaisRoutes(req, res, pathname) {
   const headers = corsHeaders(req);
 
@@ -52,17 +64,12 @@ export async function handleAnimaisRoutes(req, res, pathname) {
   }
 
   if (ANIMAIS_LIST_ROUTE.test(pathname)) {
-    return handleListAnimais(req, res, headers);
+    return handleListOrCreateAnimais(req, res, headers);
   }
 
   const match = ANIMAL_ROUTE.exec(pathname);
   if (!match) {
     return false;
-  }
-
-  if (req.method !== 'GET') {
-    sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
-    return true;
   }
 
   let viewer;
@@ -88,34 +95,55 @@ export async function handleAnimaisRoutes(req, res, pathname) {
     return true;
   }
 
-  try {
-    const payload = match[2] === 'historico-clinico'
-      ? await getClinicalHistory(viewer, animalId)
-      : await getAnimalDetails(viewer, animalId);
+  const isHistory = match[2] === 'historico-clinico';
 
-    res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(payload));
+  try {
+    if (isHistory) {
+      if (req.method !== 'GET') {
+        sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
+        return true;
+      }
+      const payload = await getClinicalHistory(viewer, animalId);
+      res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(payload));
+      return true;
+    }
+
+    if (req.method === 'GET') {
+      const payload = await getAnimalDetails(viewer, animalId);
+      res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(payload));
+      return true;
+    }
+
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const payload = await updateAnimal(viewer, animalId, body);
+      res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(payload));
+      return true;
+    }
+
+    sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
     return true;
   } catch (error) {
-    if (error instanceof ForbiddenError) {
+    if (error instanceof ValidationError) {
+      sendError(res, 400, 'Bad Request', error.message, undefined, headers);
+    } else if (error instanceof ForbiddenError) {
       sendError(res, 403, 'Forbidden', error.message, undefined, headers);
     } else if (error instanceof NotFoundError) {
       sendError(res, 404, 'Not Found', error.message, undefined, headers);
+    } else if (error instanceof UnprocessableError) {
+      sendError(res, 422, 'Unprocessable Entity', error.message, undefined, headers);
     } else {
-      console.error('Erro ao consultar animais:', error);
+      console.error('Erro ao processar animais:', error);
       sendError(res, 500, 'Internal Server Error', 'Erro interno do servidor.', undefined, headers);
     }
-
     return true;
   }
 }
 
-async function handleListAnimais(req, res, headers) {
-  if (req.method !== 'GET') {
-    sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
-    return true;
-  }
-
+async function handleListOrCreateAnimais(req, res, headers) {
   let viewer;
   try {
     const { tutorId, role } = verifyBearerToken(req.headers.authorization);
@@ -127,12 +155,34 @@ async function handleListAnimais(req, res, headers) {
   }
 
   try {
-    const animais = await listAnimals(viewer);
-    res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(animais));
+    if (req.method === 'GET') {
+      const animais = await listAnimals(viewer);
+      res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(animais));
+      return true;
+    }
+
+    if (req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const animal = await createAnimal(viewer, body);
+      res.writeHead(201, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(animal));
+      return true;
+    }
+
+    sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
+    return true;
   } catch (error) {
-    console.error('Erro ao listar animais:', error);
-    sendError(res, 500, 'Internal Server Error', 'Erro interno do servidor.', undefined, headers);
+    if (error instanceof ValidationError) {
+      sendError(res, 400, 'Bad Request', error.message, undefined, headers);
+    } else if (error instanceof ForbiddenError) {
+      sendError(res, 403, 'Forbidden', error.message, undefined, headers);
+    } else if (error instanceof NotFoundError) {
+      sendError(res, 404, 'Not Found', error.message, undefined, headers);
+    } else {
+      console.error('Erro ao listar/criar animais:', error);
+      sendError(res, 500, 'Internal Server Error', 'Erro interno do servidor.', undefined, headers);
+    }
+    return true;
   }
-  return true;
 }

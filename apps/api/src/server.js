@@ -10,6 +10,7 @@ import { handleBoletimRoutes } from './modules/boletim-internamento/routes.js';
 import { handleAgendaRoutes } from './modules/agenda/routes.js';
 import { handleSeguroRoutes } from './modules/seguro/routes.js';
 import { handleAuthRoutes } from './modules/auth/routes.js';
+import { handleTutoresRoutes } from './modules/tutores/routes.js';
 import { handleAdminVeterinariosRoutes } from './modules/admin-veterinarios/routes.js';
 
 const server = http.createServer(async (req, res) => {
@@ -20,6 +21,7 @@ const server = http.createServer(async (req, res) => {
       || await handleAnimaisRoutes(req, res, url.pathname)
       || await handlePassaporteClinicoRoutes(req, res, url)
       || await handleSeguroRoutes(req, res, url)
+      || await handleTutoresRoutes(req, res, url)
       || await handleConsultasRoutes(req, res, url)
       || await handleMonitorizacaoRoutes(req, res, url)
       || await handleBoletimRoutes(req, res, url)

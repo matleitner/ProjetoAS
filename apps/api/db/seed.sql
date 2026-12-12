@@ -32,7 +32,8 @@ INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto
 
 INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Tutor Ana', 'ana.tutor@miau.pt', '+351910000001', '11111111-aaaa-4bbb-8ccc-111111111111', 'AP-ANA-2026-001'),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tutor Bruno', 'bruno.tutor@miau.pt', '+351910000002', NULL, NULL);
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Tutor Bruno', 'bruno.tutor@miau.pt', '+351910000002', NULL, NULL),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', 'Tutor Carla', 'carla.tutor@miau.pt', '+351910000003', NULL, NULL);
 
 INSERT INTO animals (id, name, species, breed, birth_date, weight, microchip, clinical_summary) VALUES
   ('11111111-1111-4111-8111-111111111111', 'Luna', 'Canino', 'Labrador', '2021-04-12', 24.50, 'MICRO-0001', 'Cão ativo, sem alterações clínicas relevantes.'),

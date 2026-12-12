@@ -1,12 +1,30 @@
 import Link from 'next/link';
-import { TIPOS_REGISTO, decodeViewer, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { useRouter } from 'next/router';
+import { useState } from 'react';
+import { API_BASE_URL, TIPOS_REGISTO, decodeViewer, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
 import { formatData, formatDataHora } from '../lib/datas.js';
+
+async function safeJson(res) {
+  try { return await res.json(); } catch { return null; }
+}
+
+function emptyForm(animal = null) {
+  return {
+    name: animal?.name || '',
+    species: animal?.species || '',
+    breed: animal?.breed || '',
+    birthDate: animal?.birthDate || '',
+    weight: animal?.weight ?? '',
+    microchip: animal?.microchip || '',
+    clinicalSummary: animal?.clinicalSummary || '',
+  };
+}
 
 export async function getServerSideProps({ req, query }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
 
   if (!token) {
-    return { props: { error: 'Sessão não autenticada: é necessário iniciar sessão (token JWT).' } };
+    return { props: { role: null, animais: [], animal: null, history: { records: [] }, error: 'Sessão não autenticada: é necessário iniciar sessão (token JWT).', empty: false } };
   }
 
   const { role } = decodeViewer(token);
@@ -14,10 +32,9 @@ export async function getServerSideProps({ req, query }) {
 
   try {
     const animais = await fetchAnimais(token);
-    // Um animal pedido explicitamente vai sempre à API, que decide (403 se não for permitido).
     const animalId = requestedId ?? animais[0]?.id ?? null;
     if (!animalId) {
-      return { props: { role, animais, error: 'Não existem animais associados a esta conta.' } };
+      return { props: { role, animais, animal: null, history: { records: [] }, error: null, empty: true } };
     }
 
     const [animal, history] = await Promise.all([
@@ -25,21 +42,146 @@ export async function getServerSideProps({ req, query }) {
       fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/historico-clinico`, token),
     ]);
 
-    return { props: { role, animais, animal, history } };
+    return { props: { role, animais, animal, history, error: null, empty: false } };
   } catch (error) {
     const message = error.status === 403 ? `Acesso negado: ${error.message}` : error.message;
-    return { props: { error: message } };
+    // If tutor has no animals and requested none, show empty state.
+    if (!requestedId && error.status === 404) {
+      return { props: { role, animais: [], animal: null, history: { records: [] }, error: null, empty: true } };
+    }
+    return { props: { role, animais: [], animal: null, history: { records: [] }, error: message, empty: false } };
   }
 }
 
-export default function AnimaisPage({ role = null, animais = [], animal, history, error }) {
+function AnimalForm({ mode, initial, onCancel, onSaved, submitLabel }) {
+  const [form, setForm] = useState(emptyForm(initial));
+  const [saving, setSaving] = useState(false);
+  const [msgErr, setMsgErr] = useState(null);
+
+  function set(field) {
+    return (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true); setMsgErr(null);
+    try {
+      const token = readCookie(document.cookie, 'miau_token');
+      const isEdit = mode === 'edit' && initial?.id;
+      const url = isEdit
+        ? `${API_BASE_URL}/api/v1/animais/${encodeURIComponent(initial.id)}`
+        : `${API_BASE_URL}/api/v1/animais`;
+      const res = await fetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          species: form.species,
+          breed: form.breed,
+          birthDate: form.birthDate || null,
+          weight: form.weight === '' ? null : Number(form.weight),
+          microchip: form.microchip,
+          clinicalSummary: form.clinicalSummary,
+        }),
+      });
+      const body = await safeJson(res);
+      if (!res.ok) {
+        setMsgErr(body?.message || `Erro ${res.status}`);
+        return;
+      }
+      onSaved(body);
+    } catch (err) {
+      setMsgErr(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} aria-label={mode === 'edit' ? 'Editar animal' : 'Registar animal'}>
+      <label htmlFor={`${mode}-name`}>Nome</label>
+      <input id={`${mode}-name`} value={form.name} onChange={set('name')} required />
+
+      <label htmlFor={`${mode}-species`}>Espécie</label>
+      <input id={`${mode}-species`} value={form.species} onChange={set('species')} />
+
+      <label htmlFor={`${mode}-breed`}>Raça</label>
+      <input id={`${mode}-breed`} value={form.breed} onChange={set('breed')} />
+
+      <label htmlFor={`${mode}-birthDate`}>Data de nascimento</label>
+      <input id={`${mode}-birthDate`} type="date" value={form.birthDate} onChange={set('birthDate')} />
+
+      <label htmlFor={`${mode}-weight`}>Peso (kg)</label>
+      <input id={`${mode}-weight`} type="number" step="0.01" min="0" value={form.weight} onChange={set('weight')} />
+
+      <label htmlFor={`${mode}-microchip`}>Microchip</label>
+      <input id={`${mode}-microchip`} value={form.microchip} onChange={set('microchip')} />
+
+      <label htmlFor={`${mode}-clinicalSummary`}>Resumo clínico</label>
+      <textarea id={`${mode}-clinicalSummary`} value={form.clinicalSummary} onChange={set('clinicalSummary')} rows={4} />
+
+      {msgErr && <p role="alert" style={{ marginTop: 10 }}>{msgErr}</p>}
+
+      <div className="actions">
+        <button type="submit" disabled={saving}>{saving ? 'A guardar…' : submitLabel}</button>
+        {onCancel && <button type="button" className="secondary-btn" onClick={onCancel}>Cancelar</button>}
+      </div>
+    </form>
+  );
+}
+
+export default function AnimaisPage({ role = null, animais = [], animal, history, error, empty }) {
+  const router = useRouter();
   const isVet = role === 'VETERINARIO';
+  const isTutor = role === 'TUTOR';
+  const [showCreate, setShowCreate] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   if (error) {
     return (
       <main>
         <h1>MIAU — Área de animais</h1>
         <p role="alert">{error}</p>
+        {isTutor && (
+          <section className="card" style={{ marginTop: 16 }}>
+            <h2>Registar animal</h2>
+            <p className="meta">Pode registar um animal para começar a usar a plataforma.</p>
+            <AnimalForm
+              mode="create"
+              onSaved={(created) => router.push(`/?animalId=${encodeURIComponent(created.id)}`)}
+              submitLabel="Registar animal"
+            />
+          </section>
+        )}
+      </main>
+    );
+  }
+
+  if (empty) {
+    return (
+      <main>
+        <div className="page-intro">
+          <h1>MIAU — Área de animais</h1>
+          <p>Ainda não tem animais registados.</p>
+        </div>
+
+        <section className="card" aria-labelledby="empty-animais">
+          <h2 id="empty-animais">Sem animais associados</h2>
+          <p>Registe o seu primeiro animal para consultar o perfil e o histórico clínico.</p>
+          {!showCreate ? (
+            <div className="actions">
+              <button type="button" onClick={() => setShowCreate(true)}>Registar animal</button>
+            </div>
+          ) : (
+            <div style={{ marginTop: 12 }}>
+              <AnimalForm
+                mode="create"
+                onSaved={(created) => router.push(`/?animalId=${encodeURIComponent(created.id)}`)}
+                submitLabel="Registar animal"
+              />
+            </div>
+          )}
+        </section>
       </main>
     );
   }
@@ -67,37 +209,75 @@ export default function AnimaisPage({ role = null, animais = [], animal, history
         </form>
       )}
 
+      {isTutor && (
+        <section className="card" aria-labelledby="novo-animal">
+          <h2 id="novo-animal">Registar novo animal</h2>
+          {!showCreate ? (
+            <div className="actions">
+              <button type="button" onClick={() => { setShowCreate(true); setEditing(false); }}>Registar animal</button>
+            </div>
+          ) : (
+            <AnimalForm
+              mode="create"
+              onCancel={() => setShowCreate(false)}
+              onSaved={(created) => router.push(`/?animalId=${encodeURIComponent(created.id)}`)}
+              submitLabel="Criar animal"
+            />
+          )}
+        </section>
+      )}
+
       <section aria-labelledby="perfil-do-animal" className="card">
         <h2 id="perfil-do-animal">Perfil do animal</h2>
         <h3>{animal.name}</h3>
         <dl>
           <dt>Espécie</dt>
-          <dd>{animal.species}</dd>
+          <dd>{animal.species || '—'}</dd>
           <dt>Raça</dt>
-          <dd>{animal.breed}</dd>
+          <dd>{animal.breed || '—'}</dd>
           <dt>Data de nascimento</dt>
-          <dd>{formatData(animal.birthDate)}</dd>
+          <dd>{animal.birthDate ? formatData(animal.birthDate) : '—'}</dd>
           <dt>Peso</dt>
-          <dd>{animal.weight} kg</dd>
+          <dd>{animal.weight !== null && animal.weight !== undefined ? `${animal.weight} kg` : '—'}</dd>
           <dt>Microchip</dt>
-          <dd>{animal.microchip}</dd>
+          <dd>{animal.microchip || '—'}</dd>
         </dl>
-        <p style={{ marginTop: 12 }}>{animal.clinicalSummary}</p>
+        <p style={{ marginTop: 12 }}>{animal.clinicalSummary || 'Sem resumo clínico.'}</p>
         <div className="actions">
           <Link className="btn" href={`/passaporte-clinico?animalId=${animal.id}`}>Abrir passaporte clínico</Link>
+          {isTutor && !editing && (
+            <button type="button" className="secondary-btn" onClick={() => { setEditing(true); setShowCreate(false); }}>Editar animal</button>
+          )}
         </div>
+
+        {isTutor && editing && (
+          <div style={{ marginTop: 16 }}>
+            <h3>Editar animal</h3>
+            <AnimalForm
+              mode="edit"
+              initial={animal}
+              onCancel={() => setEditing(false)}
+              onSaved={() => { setEditing(false); router.replace(`/?animalId=${encodeURIComponent(animal.id)}`); }}
+              submitLabel="Guardar alterações"
+            />
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="historico-clinico" className="card">
         <h2 id="historico-clinico">Histórico clínico</h2>
-        <ul className="clean">
-          {history.records.map((record) => (
-            <li key={record.id}>
-              <strong>{TIPOS_REGISTO[record.type] ?? record.type}</strong> — <time dateTime={record.date}>{formatDataHora(record.date)}</time>: {record.description}
-              {record.veterinarian ? ` (${record.veterinarian})` : ''}
-            </li>
-          ))}
-        </ul>
+        {history.records?.length ? (
+          <ul className="clean">
+            {history.records.map((record) => (
+              <li key={record.id}>
+                <strong>{TIPOS_REGISTO[record.type] ?? record.type}</strong> — <time dateTime={record.date}>{formatDataHora(record.date)}</time>: {record.description}
+                {record.veterinarian ? ` (${record.veterinarian})` : ''}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="meta">Sem registos clínicos.</p>
+        )}
       </section>
     </main>
   );
