@@ -16,6 +16,14 @@ export function signToken(tutorId, options = {}) {
   );
 }
 
+export function signUserToken({ sub, role }, options = {}) {
+  return jwt.sign(
+    { sub, role },
+    config.jwtSecret,
+    { algorithm: 'HS256', expiresIn: '1h', ...options },
+  );
+}
+
 export function verifyBearerToken(authorizationHeader) {
   if (typeof authorizationHeader !== 'string' || !authorizationHeader.startsWith('Bearer ')) {
     throw new AuthError('Token JWT em falta ou inválido.');
@@ -34,7 +42,7 @@ export function verifyBearerToken(authorizationHeader) {
   }
 
   if (!payload || typeof payload.sub !== 'string' || !payload.sub) {
-    throw new AuthError('Token JWT sem identificador de tutor.');
+    throw new AuthError('Token JWT sem identificador de utilizador.');
   }
 
   return { tutorId: payload.sub, role: payload.role };

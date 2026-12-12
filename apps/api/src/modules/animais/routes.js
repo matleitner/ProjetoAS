@@ -20,7 +20,7 @@ export function corsHeaders(req) {
   return {
     'access-control-allow-origin': ALLOWED_ORIGINS.has(origin) ? origin : config.webOrigin,
     'access-control-allow-headers': 'authorization, content-type',
-    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
     vary: 'Origin',
   };
 }

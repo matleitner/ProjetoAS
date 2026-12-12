@@ -15,7 +15,8 @@ info:
     UC-02.S2 - Marcar consulta veterinária, com exceção de conflito de horário (CT-02.2, BR-02);
     UC-03.S1 - Consultar a telemetria e os parâmetros vitais do animal (CT-03.1, BR-03, RNF-02);
     UC-03.S2 - Consultar o estado de anomalia e os alertas ativos do animal (CT-03.2, BR-03, BR-04, RNF-02);
-    UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01).
+    UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01);
+    UC-09.S2 - Administração de contas de veterinário por ADMIN (CT-09.2).
 
 servers:
   - url: /
@@ -32,8 +33,194 @@ tags:
     description: Estado e evolução do internamento do animal
   - name: seguradora
     description: Submissão e validação de consultas junto de seguradoras parceiras
+  - name: auth
+    description: Autenticação de utilizadores
+  - name: admin
+    description: Administração de contas (apenas ADMIN)
 
 paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - auth
+      summary: Iniciar sessão
+      description: >-
+        Autentica um administrador ou um veterinário com email e password.
+        Devolve um JWT com o papel do utilizador. Contas de veterinário
+        desativadas não podem autenticar-se.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Sessão iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Credenciais inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Conta desativada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/veterinarios:
+    get:
+      tags:
+        - admin
+      summary: Listar veterinários (admin)
+      description: Lista contas de veterinários geridas pelo administrador. Apenas ADMIN.
+      operationId: listVeterinariosAdmin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de veterinários.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VeterinarioAdmin'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - admin
+      summary: Criar conta de veterinário (admin)
+      description: >-
+        Cria uma conta de veterinário gerida pelo administrador (nome, email,
+        password inicial). Não existe registo público de veterinário. Apenas ADMIN.
+      operationId: createVeterinarioAdmin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarioCreateRequest'
+      responses:
+        '201':
+          description: Veterinário criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VeterinarioAdmin'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Já existe um veterinário com o email indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/veterinarios/{veterinarioId}:
+    patch:
+      tags:
+        - admin
+      summary: Editar/desativar conta de veterinário (admin)
+      description: >-
+        Atualiza dados da conta de veterinário (nome, email, password/reset,
+        ativo). Permite desativar/reativar a conta. Apenas ADMIN.
+      operationId: updateVeterinarioAdmin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: veterinarioId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarioUpdateRequest'
+      responses:
+        '200':
+          description: Veterinário atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VeterinarioAdmin'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Veterinário não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Já existe um veterinário com o email indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais:
     get:
       tags:
@@ -1241,6 +1428,102 @@ components:
             conflictsWith:
               type: string
               description: Identificador do agendamento em conflito.
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    LoginUser:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [ADMIN, VETERINARIO, TUTOR]
+
+    LoginResponse:
+      type: object
+      required:
+        - token
+        - user
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/LoginUser'
+
+    VeterinarioAdmin:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - ativo
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        ativo:
+          type: boolean
+
+    VeterinarioCreateRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+
+    VeterinarioUpdateRequest:
+      type: object
+      description: Pelo menos um campo deve ser fornecido.
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+        ativo:
+          type: boolean
+
     AnimalSummary:
       type: object
       required:
