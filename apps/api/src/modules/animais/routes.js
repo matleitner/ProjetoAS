@@ -19,10 +19,27 @@ const ANIMAL_ROUTE = /^\/api\/v1\/animais\/([^/]+)(?:\/(historico-clinico))?\/?$
 
 const ALLOWED_ORIGINS = new Set([config.webOrigin, 'http://127.0.0.1:3000', 'http://localhost:3000']);
 
+function allowedOrigin(origin) {
+  if (!origin) return config.webOrigin;
+  if (ALLOWED_ORIGINS.has(origin)) return origin;
+  // aceita localhost/127.0.0.1 no mesmo porto (dev)
+  try {
+    const u = new URL(origin);
+    const alt = u.hostname === 'localhost' ? '127.0.0.1' : u.hostname === '127.0.0.1' ? 'localhost' : null;
+    if (alt) {
+      const altOrigin = `${u.protocol}//${alt}:${u.port}`;
+      if (ALLOWED_ORIGINS.has(altOrigin) || altOrigin === config.webOrigin) return origin;
+    }
+  } catch {
+    // origem inválida: usa default
+  }
+  return config.webOrigin;
+}
+
 export function corsHeaders(req) {
   const origin = req?.headers?.origin;
   return {
-    'access-control-allow-origin': ALLOWED_ORIGINS.has(origin) ? origin : config.webOrigin,
+    'access-control-allow-origin': allowedOrigin(origin),
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
     vary: 'Origin',

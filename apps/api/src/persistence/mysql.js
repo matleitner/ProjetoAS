@@ -780,3 +780,70 @@ export async function updatePedidoValidacaoDecision({ pedidoId, consultaId, esta
   const rows = await findPedidosValidacaoByConsulta(consultaId);
   return rows.find((p) => p.pedidoId === pedidoId) ?? rows[0];
 }
+
+function toAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+    subjectId: row.subject_id,
+    nome: row.name,
+    contacto: row.contacto ?? null,
+  };
+}
+
+export async function findAccountByEmail(email) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE email = ? LIMIT 1`,
+    [email]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountById(accountId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE id = ? LIMIT 1`,
+    [accountId]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountBySubject(subjectId, role) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE subject_id = ? AND role = ? LIMIT 1`,
+    [subjectId, role]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function createTutorAccount({ nome, email, passwordHash, contacto }) {
+  const pool = getPool();
+  const conn = await pool.getConnection();
+  const tutorId = randomUUID();
+  const accountId = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice)
+       VALUES (?, ?, ?, ?, NULL, NULL)`,
+      [tutorId, nome, email, contacto ?? null]
+    );
+    await conn.execute(
+      `INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto)
+       VALUES (?, ?, ?, 'TUTOR', ?, ?, ?)`,
+      [accountId, email, passwordHash, tutorId, nome, contacto ?? null]
+    );
+    await conn.commit();
+    return { accountId, tutorId };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}

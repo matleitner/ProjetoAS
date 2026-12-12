@@ -14,7 +14,7 @@ const LINKS = [
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
   { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },
   { href: '/boletim', label: 'Boletim diário', icon: '✉', roles: ['VETERINARIO'] },
-  { href: '/login', label: 'Login (dev)', icon: '🔑' },
+  { href: '/login', label: 'Login', icon: '🔑' },
 ];
 
 export default function Layout({ children }) {
@@ -45,6 +45,7 @@ export default function Layout({ children }) {
           <div className="sidebar-foot-box">
             <div className="sidebar-foot-title">ProjetoAS · Grupo 22</div>
             <div className="sidebar-foot-text">Demo académica (AS)</div>
+            <button type="button" className="secondary" style={{marginTop:8}} onClick={() => { document.cookie = 'miau_token=; path=/; max-age=0'; window.location.href = '/login'; }}>Terminar sessão</button>
           </div>
         </div>
       </aside>
