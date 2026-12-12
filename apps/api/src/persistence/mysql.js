@@ -687,20 +687,6 @@ export async function updateTutorProfile({ tutorId, name, email, contacto, segur
   return findTutorProfileById(tutorId);
 }
 
-function normalizeAnimalRow(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    name: row.name,
-    species: row.species ?? '',
-    breed: row.breed ?? '',
-    birthDate: row.birthDate ?? row.birth_date ?? null,
-    weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
-    microchip: row.microchip ?? '',
-    clinicalSummary: row.clinicalSummary ?? row.clinical_summary ?? '',
-  };
-}
-
 export async function createAnimalForTutor({ tutorId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
   const conn = await getPool().getConnection();
   const id = randomUUID();
