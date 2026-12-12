@@ -49,6 +49,10 @@ function stopProcessGroups(pids) {
   }
 }
 
+async function isUp(url, options = {}) {
+  try { const r = await fetch(url, options); return r.ok; } catch { return false; }
+}
+
 export default async function globalSetup() {
   const reset = spawnSync('npm', ['run', 'db:reset'], { stdio: 'inherit' });
   if (reset.status !== 0) {
@@ -56,22 +60,30 @@ export default async function globalSetup() {
   }
 
   mkdirSync(LOG_DIR, { recursive: true });
+  const token = makeToken();
+  const apiUp = await isUp(`${API_URL}/api/v1/animais/${ANIMAL_ID}`, { headers: { Authorization: `Bearer ${token}` } });
+  const webUp = await isUp(WEB_URL);
+
+  if (apiUp && webUp) {
+    // Serviços já estão a correr (reutilizar).
+    writeFileSync(PID_FILE, JSON.stringify([]));
+    return;
+  }
+
   const apiOut = createWriteStream(`${LOG_DIR}/miau-e2e-api.log`);
   const webOut = createWriteStream(`${LOG_DIR}/miau-e2e-web.log`);
-  const api = spawn('npm', ['run', 'dev:api'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  const web = spawn('npm', ['run', 'dev:web'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  api.stdout?.pipe(apiOut); api.stderr?.pipe(apiOut);
-  web.stdout?.pipe(webOut); web.stderr?.pipe(webOut);
-  const pids = [api.pid, web.pid];
+  const webPort = process.env.WEB_PORT ?? '3000';
+  const api = apiUp ? null : spawn('npm', ['run', 'dev:api'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+  const web = webUp ? null : spawn('npx', ['next', 'dev', 'apps/web', '-p', String(webPort)], { stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+  api?.stdout?.pipe(apiOut); api?.stderr?.pipe(apiOut);
+  web?.stdout?.pipe(webOut); web?.stderr?.pipe(webOut);
+  const pids = [api?.pid, web?.pid].filter(Boolean);
 
   mkdirSync(dirname(PID_FILE), { recursive: true });
   writeFileSync(PID_FILE, JSON.stringify(pids));
 
   try {
-    const token = makeToken();
-    await waitFor(`${API_URL}/api/v1/animais/${ANIMAL_ID}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    await waitFor(`${API_URL}/api/v1/animais/${ANIMAL_ID}`, { headers: { Authorization: `Bearer ${token}` } });
     await waitFor(WEB_URL);
   } catch (error) {
     stopProcessGroups(pids);
