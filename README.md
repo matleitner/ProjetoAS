@@ -43,9 +43,10 @@ npm run dev:web               # http://127.0.0.1:3000 (Web)
 A web lê o JWT do cookie `miau_token` (definido para `http://127.0.0.1:3000`).
 O segredo por omissão é `miau-local-dev-secret` (`JWT_SECRET` no `.env`).
 
-### Opção A — página de login (dev)
-Com a web a correr, abre `http://127.0.0.1:3000/login` e escolhe um perfil.
-A página gera o JWT no browser e define o cookie (não altera a lógica do backend).
+### Opção A — página de login
+Com a web a correr, abre `http://127.0.0.1:3000/login`.
+- **Credenciais (API)**: `admin@miau.pt` / `Admin123!` (ADMIN), `marta.vet@miau.pt` / `Vet123!` (VETERINARIO), `pedro.vet@miau.pt` / `Vet123!` (VETERINARIO).
+- **Perfis dev**: a página também permite gerar JWT local para perfis seed (útil para tutores).
 
 ### Opção B — gerar token com `node -e` e colocar no cookie
 
@@ -69,6 +70,9 @@ node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'1111111
 
 # Seguradora AnimalCare (SEGURADORA) — isolamento de pedidos por seguradora
 node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'22222222-aaaa-4bbb-8ccc-222222222222',role:'SEGURADORA'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Administrador (ADMIN) — gestão de veterinários
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',role:'ADMIN'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
 ```
 
 Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
@@ -92,8 +96,10 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 | UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
 | UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
 | UC-09 Inbox da seguradora (validação de consultas) | S4 | CT-09.1 a CT-09.6 | `ct-09.seguradora.spec.js` |
+| UC-09 Gestão de contas e acesso / administração de veterinários | S1, S2 | CT-09.1, CT-09.2, CT-09.3 | `ct-09.*.spec.js` |
 
 O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
+UC-09.S2 (CT-09.3): conta ADMIN default no seed; veterinários criados/geridos por ADMIN (sem registo público de veterinário); login por credenciais via API.
 Estratégia de teste: `docs/adr/ADR-002-estrategia-teste.md`. CI: `.github/workflows/tests.yml`.
 
 ## Testes E2E (Playwright)

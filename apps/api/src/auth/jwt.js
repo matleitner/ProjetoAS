@@ -43,7 +43,7 @@ export function verifyBearerToken(authorizationHeader) {
   }
 
   if (!payload || typeof payload.sub !== 'string' || !payload.sub) {
-    throw new AuthError('Token JWT sem identificador de tutor.');
+    throw new AuthError('Token JWT sem identificador de utilizador.');
   }
 
   return { tutorId: payload.sub, role: payload.role };

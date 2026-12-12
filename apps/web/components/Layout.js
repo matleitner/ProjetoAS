@@ -6,6 +6,7 @@ import { ROLE_LABEL, useSessionRole, visibleFor } from '../lib/sessao.js';
 const LINKS = [
   { href: '/home', label: 'Início', icon: '⌂' },
   { href: '/', label: 'Animais', icon: '🐾' },
+  { href: '/perfil', label: 'Perfil', icon: '👤', roles: ['TUTOR'] },
   { href: '/consultas', label: 'Marcar consulta', icon: '📅', roles: ['TUTOR'] },
   { href: '/seguro', label: 'Seguro / Validação', icon: '🛡', roles: ['TUTOR'] },
   { href: '/seguradora', label: 'Inbox Seguradora', icon: '📥', roles: ['SEGURADORA'] },
@@ -14,7 +15,8 @@ const LINKS = [
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
   { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },
   { href: '/boletim', label: 'Boletim diário', icon: '✉', roles: ['VETERINARIO'] },
-  { href: '/login', label: 'Login (dev)', icon: '🔑' },
+  { href: '/admin/veterinarios', label: 'Veterinários (admin)', icon: '⚙', roles: ['ADMIN'] },
+  { href: '/login', label: 'Login', icon: '🔑' },
 ];
 
 export default function Layout({ children }) {
@@ -45,6 +47,7 @@ export default function Layout({ children }) {
           <div className="sidebar-foot-box">
             <div className="sidebar-foot-title">ProjetoAS · Grupo 22</div>
             <div className="sidebar-foot-text">Demo académica (AS)</div>
+            <button type="button" className="secondary" style={{marginTop:8}} onClick={() => { document.cookie = 'miau_token=; path=/; max-age=0'; window.location.href = '/login'; }}>Terminar sessão</button>
           </div>
         </div>
       </aside>

@@ -672,6 +672,56 @@ export async function updateTutorSeguro({ tutorId, email, contacto, seguradoraPa
   return findTutorSeguroById(tutorId);
 }
 
+export async function findTutorProfileById(tutorId) {
+  // Same shape as seguro profile; kept explicit for UC-09.S3 profile endpoint.
+  return findTutorSeguroById(tutorId);
+}
+
+export async function updateTutorProfile({ tutorId, name, email, contacto, seguradoraParceiraId, numeroApolice }) {
+  await getPool().execute(
+    `UPDATE tutors
+        SET name = ?, email = ?, contacto = ?, seguradora_parceira_id = ?, numero_apolice = ?
+      WHERE id = ?`,
+    [name, email, contacto, seguradoraParceiraId, numeroApolice, tutorId]
+  );
+  return findTutorProfileById(tutorId);
+}
+
+export async function createAnimalForTutor({ tutorId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  const conn = await getPool().getConnection();
+  const id = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO animals (id, name, species, breed, birth_date, weight, microchip, clinical_summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, name, species, breed, birthDate, weight, microchip, clinicalSummary]
+    );
+    await conn.execute(
+      `INSERT INTO tutor_animals (tutor_id, animal_id) VALUES (?, ?)`,
+      [tutorId, id]
+    );
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return findAnimalById(id);
+}
+
+export async function updateAnimal({ animalId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  await getPool().execute(
+    `UPDATE animals
+        SET name = ?, species = ?, breed = ?, birth_date = ?, weight = ?, microchip = ?, clinical_summary = ?
+      WHERE id = ?`,
+    [name, species, breed, birthDate, weight, microchip, clinicalSummary, animalId]
+  );
+  return findAnimalById(animalId);
+}
+
+
 export async function findPedidosValidacaoByConsulta(consultaId) {
   const [rows] = await getPool().execute(
     `SELECT p.id, p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
@@ -823,4 +873,140 @@ export async function updatePedidoValidacaoDecision({ pedidoId, consultaId, esta
   );
   const rows = await findPedidosValidacaoByConsulta(consultaId);
   return rows.find((p) => p.pedidoId === pedidoId) ?? rows[0];
+}
+
+// --- UC-09.S2: administração de veterinários / autenticação ---
+
+export async function findAdminByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash FROM admins WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findVeterinarioByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash, ativo FROM veterinarios WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listVeterinariosAdmin() {
+  const [rows] = await getPool().execute(
+    `SELECT id, name, email, ativo
+       FROM veterinarios
+      ORDER BY name ASC, email ASC`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    ativo: Boolean(r.ativo),
+  }));
+}
+
+export async function findVeterinarioAdminById(veterinarioId) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, ativo FROM veterinarios WHERE id = ? LIMIT 1',
+    [veterinarioId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo) };
+}
+
+export async function createVeterinario({ name, email, passwordHash }) {
+  const id = randomUUID();
+  await getPool().execute(
+    `INSERT INTO veterinarios (id, name, email, password_hash, ativo)
+     VALUES (?, ?, ?, ?, 1)`,
+    [id, name, email, passwordHash],
+  );
+  return { id, name, email, ativo: true };
+}
+
+export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo }) {
+  const fields = [];
+  const params = [];
+  if (name !== undefined) { fields.push('name = ?'); params.push(name); }
+  if (email !== undefined) { fields.push('email = ?'); params.push(email); }
+  if (passwordHash !== undefined) { fields.push('password_hash = ?'); params.push(passwordHash); }
+  if (ativo !== undefined) { fields.push('ativo = ?'); params.push(ativo ? 1 : 0); }
+  if (fields.length === 0) return findVeterinarioAdminById(veterinarioId);
+  params.push(veterinarioId);
+  await getPool().execute(
+    `UPDATE veterinarios SET ${fields.join(', ')} WHERE id = ?`,
+    params,
+  );
+  return findVeterinarioAdminById(veterinarioId);
+}
+
+// --- UC-09.S1: contas / registo tutor ---
+function toAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+    subjectId: row.subject_id,
+    nome: row.name,
+    contacto: row.contacto ?? null,
+  };
+}
+
+export async function findAccountByEmail(email) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE email = ? LIMIT 1`,
+    [email]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountById(accountId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE id = ? LIMIT 1`,
+    [accountId]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountBySubject(subjectId, role) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE subject_id = ? AND role = ? LIMIT 1`,
+    [subjectId, role]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function createTutorAccount({ nome, email, passwordHash, contacto }) {
+  const pool = getPool();
+  const conn = await pool.getConnection();
+  const tutorId = randomUUID();
+  const accountId = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice)
+       VALUES (?, ?, ?, ?, NULL, NULL)`,
+      [tutorId, nome, email, contacto ?? null]
+    );
+    await conn.execute(
+      `INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto)
+       VALUES (?, ?, ?, 'TUTOR', ?, ?, ?)`,
+      [accountId, email, passwordHash, tutorId, nome, contacto ?? null]
+    );
+    await conn.commit();
+    return { accountId, tutorId };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
 }

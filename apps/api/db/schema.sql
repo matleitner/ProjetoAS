@@ -1,6 +1,7 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS consulta_documentos;
+DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS pedidos_validacao_consulta;
 DROP TABLE IF EXISTS evolucao_internamento;
 DROP TABLE IF EXISTS boletins;
@@ -16,12 +17,34 @@ DROP TABLE IF EXISTS disponibilidades;
 DROP TABLE IF EXISTS veterinarios;
 DROP TABLE IF EXISTS animals;
 DROP TABLE IF EXISTS tutors;
+DROP TABLE IF EXISTS admins;
 DROP TABLE IF EXISTS seguradoras_parceiras;
 
 CREATE TABLE IF NOT EXISTS seguradoras_parceiras (
   id CHAR(36) NOT NULL PRIMARY KEY,
   nome VARCHAR(120) NOT NULL,
   ativa TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admins (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  UNIQUE KEY uq_admins_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS accounts (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  email VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('TUTOR','VETERINARIO','SEGURADORA','ADMIN') NOT NULL,
+  subject_id CHAR(36) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  contacto VARCHAR(40) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_accounts_email (email),
+  UNIQUE KEY uq_accounts_subject_role (subject_id, role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tutors (
@@ -65,7 +88,11 @@ CREATE TABLE IF NOT EXISTS clinical_records (
 
 CREATE TABLE IF NOT EXISTS veterinarios (
   id CHAR(36) NOT NULL PRIMARY KEY,
-  name VARCHAR(120) NOT NULL
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  ativo TINYINT(1) NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_veterinarios_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS disponibilidades (
