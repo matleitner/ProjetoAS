@@ -806,6 +806,56 @@ export async function updateTutorSeguro({ tutorId, email, contacto, seguradoraPa
   return findTutorSeguroById(tutorId);
 }
 
+export async function findTutorProfileById(tutorId) {
+  // Same shape as seguro profile; kept explicit for UC-09.S3 profile endpoint.
+  return findTutorSeguroById(tutorId);
+}
+
+export async function updateTutorProfile({ tutorId, name, email, contacto, seguradoraParceiraId, numeroApolice }) {
+  await getPool().execute(
+    `UPDATE tutors
+        SET name = ?, email = ?, contacto = ?, seguradora_parceira_id = ?, numero_apolice = ?
+      WHERE id = ?`,
+    [name, email, contacto, seguradoraParceiraId, numeroApolice, tutorId]
+  );
+  return findTutorProfileById(tutorId);
+}
+
+export async function createAnimalForTutor({ tutorId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  const conn = await getPool().getConnection();
+  const id = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO animals (id, name, species, breed, birth_date, weight, microchip, clinical_summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, name, species, breed, birthDate, weight, microchip, clinicalSummary]
+    );
+    await conn.execute(
+      `INSERT INTO tutor_animals (tutor_id, animal_id) VALUES (?, ?)`,
+      [tutorId, id]
+    );
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return findAnimalById(id);
+}
+
+export async function updateAnimal({ animalId, name, species, breed, birthDate, weight, microchip, clinicalSummary }) {
+  await getPool().execute(
+    `UPDATE animals
+        SET name = ?, species = ?, breed = ?, birth_date = ?, weight = ?, microchip = ?, clinical_summary = ?
+      WHERE id = ?`,
+    [name, species, breed, birthDate, weight, microchip, clinicalSummary, animalId]
+  );
+  return findAnimalById(animalId);
+}
+
+
 export async function findPedidosValidacaoByConsulta(consultaId) {
   const [rows] = await getPool().execute(
     `SELECT p.id, p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
@@ -833,6 +883,100 @@ export async function findPedidosValidacaoByConsulta(consultaId) {
     submetidoPor: r.submetido_por,
     criadoEm: r.criado_em,
   }));
+}
+
+export async function findPedidosValidacaoBySeguradora(seguradoraId) {
+  const [rows] = await getPool().execute(
+    `SELECT p.id, p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
+            p.estado, p.motivo_decisao,
+            DATE_FORMAT(p.decidido_em, '%Y-%m-%dT%H:%i:%sZ') AS decidido_em,
+            p.submetido_por,
+            DATE_FORMAT(p.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
+            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa
+       FROM pedidos_validacao_consulta p
+       JOIN seguradoras_parceiras s ON s.id = p.seguradora_parceira_id
+      WHERE p.seguradora_parceira_id = ?
+      ORDER BY p.criado_em DESC`,
+    [seguradoraId]
+  );
+  return rows.map((r) => ({
+    pedidoId: r.id,
+    consultaId: r.consulta_id,
+    tutorId: r.tutor_id,
+    animalId: r.animal_id,
+    estado: r.estado,
+    seguradora: { id: r.seguradora_id, nome: r.seguradora_nome, ativa: Boolean(r.seguradora_ativa) },
+    numeroApolice: r.numero_apolice,
+    motivoDecisao: r.motivo_decisao ?? null,
+    decididoEm: r.decidido_em ?? null,
+    submetidoPor: r.submetido_por,
+    criadoEm: r.criado_em,
+  }));
+}
+
+export async function findPedidoValidacaoById(pedidoId) {
+  const [rows] = await getPool().execute(
+    `SELECT p.id,
+            p.consulta_id, p.tutor_id, p.animal_id, p.numero_apolice,
+            p.estado, p.motivo_decisao,
+            DATE_FORMAT(p.decidido_em, '%Y-%m-%dT%H:%i:%sZ') AS decidido_em,
+            p.submetido_por,
+            DATE_FORMAT(p.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
+            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa,
+            c.id AS consulta_id, c.data_hora AS consulta_data_hora, c.estado AS consulta_estado,
+            c.motivo AS consulta_motivo,
+            DATE_FORMAT(c.concluida_em, '%Y-%m-%dT%H:%i:%sZ') AS consulta_concluida_em,
+            a.id AS animal_id, a.name AS animal_name, a.species AS animal_species,
+            a.breed AS animal_breed, DATE_FORMAT(a.birth_date, '%Y-%m-%d') AS animal_birth_date,
+            a.microchip AS animal_microchip,
+            t.id AS tutor_id, t.name AS tutor_name, t.email AS tutor_email,
+            v.id AS veterinario_id, v.name AS veterinario_name
+       FROM pedidos_validacao_consulta p
+       JOIN consultas c ON c.id = p.consulta_id
+       JOIN animals a ON a.id = p.animal_id
+       JOIN tutors t ON t.id = p.tutor_id
+       JOIN seguradoras_parceiras s ON s.id = p.seguradora_parceira_id
+       LEFT JOIN veterinarios v ON v.id = c.veterinario_id
+      WHERE p.id = ?
+      LIMIT 1`,
+    [pedidoId]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    pedidoId: r.id,
+    consultaId: r.consulta_id,
+    tutorId: r.tutor_id,
+    animalId: r.animal_id,
+    estado: r.estado,
+    seguradora: { id: r.seguradora_id, nome: r.seguradora_nome, ativa: Boolean(r.seguradora_ativa) },
+    numeroApolice: r.numero_apolice,
+    motivoDecisao: r.motivo_decisao ?? null,
+    decididoEm: r.decidido_em ?? null,
+    submetidoPor: r.submetido_por,
+    criadoEm: r.criado_em,
+    consulta: {
+      consultaId: r.consulta_id,
+      dataHora: r.consulta_data_hora,
+      estado: r.consulta_estado,
+      motivo: r.consulta_motivo ?? null,
+      concluidaEm: r.consulta_concluida_em ?? null,
+      veterinario: r.veterinario_id ? { id: r.veterinario_id, name: r.veterinario_name } : null,
+    },
+    animal: {
+      id: r.animal_id,
+      name: r.animal_name,
+      species: r.animal_species,
+      breed: r.animal_breed,
+      birthDate: r.animal_birth_date,
+      microchip: r.animal_microchip,
+    },
+    tutor: {
+      id: r.tutor_id,
+      name: r.tutor_name,
+      email: r.tutor_email,
+    },
+  };
 }
 
 export async function insertPedidoValidacao({
@@ -863,4 +1007,140 @@ export async function updatePedidoValidacaoDecision({ pedidoId, consultaId, esta
   );
   const rows = await findPedidosValidacaoByConsulta(consultaId);
   return rows.find((p) => p.pedidoId === pedidoId) ?? rows[0];
+}
+
+// --- UC-09.S2: administração de veterinários / autenticação ---
+
+export async function findAdminByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash FROM admins WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findVeterinarioByEmail(email) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, password_hash, ativo FROM veterinarios WHERE email = ? LIMIT 1',
+    [email],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listVeterinariosAdmin() {
+  const [rows] = await getPool().execute(
+    `SELECT id, name, email, ativo
+       FROM veterinarios
+      ORDER BY name ASC, email ASC`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    ativo: Boolean(r.ativo),
+  }));
+}
+
+export async function findVeterinarioAdminById(veterinarioId) {
+  const [rows] = await getPool().execute(
+    'SELECT id, name, email, ativo FROM veterinarios WHERE id = ? LIMIT 1',
+    [veterinarioId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo) };
+}
+
+export async function createVeterinario({ name, email, passwordHash }) {
+  const id = randomUUID();
+  await getPool().execute(
+    `INSERT INTO veterinarios (id, name, email, password_hash, ativo)
+     VALUES (?, ?, ?, ?, 1)`,
+    [id, name, email, passwordHash],
+  );
+  return { id, name, email, ativo: true };
+}
+
+export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo }) {
+  const fields = [];
+  const params = [];
+  if (name !== undefined) { fields.push('name = ?'); params.push(name); }
+  if (email !== undefined) { fields.push('email = ?'); params.push(email); }
+  if (passwordHash !== undefined) { fields.push('password_hash = ?'); params.push(passwordHash); }
+  if (ativo !== undefined) { fields.push('ativo = ?'); params.push(ativo ? 1 : 0); }
+  if (fields.length === 0) return findVeterinarioAdminById(veterinarioId);
+  params.push(veterinarioId);
+  await getPool().execute(
+    `UPDATE veterinarios SET ${fields.join(', ')} WHERE id = ?`,
+    params,
+  );
+  return findVeterinarioAdminById(veterinarioId);
+}
+
+// --- UC-09.S1: contas / registo tutor ---
+function toAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+    subjectId: row.subject_id,
+    nome: row.name,
+    contacto: row.contacto ?? null,
+  };
+}
+
+export async function findAccountByEmail(email) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE email = ? LIMIT 1`,
+    [email]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountById(accountId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE id = ? LIMIT 1`,
+    [accountId]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function findAccountBySubject(subjectId, role) {
+  const [rows] = await getPool().execute(
+    `SELECT id, email, password_hash, role, subject_id, name, contacto
+       FROM accounts WHERE subject_id = ? AND role = ? LIMIT 1`,
+    [subjectId, role]
+  );
+  return toAccount(rows[0] ?? null);
+}
+
+export async function createTutorAccount({ nome, email, passwordHash, contacto }) {
+  const pool = getPool();
+  const conn = await pool.getConnection();
+  const tutorId = randomUUID();
+  const accountId = randomUUID();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO tutors (id, name, email, contacto, seguradora_parceira_id, numero_apolice)
+       VALUES (?, ?, ?, ?, NULL, NULL)`,
+      [tutorId, nome, email, contacto ?? null]
+    );
+    await conn.execute(
+      `INSERT INTO accounts (id, email, password_hash, role, subject_id, name, contacto)
+       VALUES (?, ?, ?, 'TUTOR', ?, ?, ?)`,
+      [accountId, email, passwordHash, tutorId, nome, contacto ?? null]
+    );
+    await conn.commit();
+    return { accountId, tutorId };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
 }

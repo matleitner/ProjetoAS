@@ -13,10 +13,13 @@ info:
     UC-01.S2 - Consultar o histórico clínico do animal (CT-01.2, BR-01, RNF-01);
     UC-02.S1 - Listar disponibilidades de marcação de consulta (CT-02.1, BR-01, BR-02);
     UC-02.S2 - Marcar consulta veterinária, com exceção de conflito de horário (CT-02.2, BR-02);
+    UC-02.S3 - Concluir consulta e gerar documento PDF (CT-02.3, CT-02.4, BR-01, RNF-01);
     UC-03.S1 - Consultar a telemetria e os parâmetros vitais do animal (CT-03.1, BR-03, RNF-02);
     UC-03.S2 - Consultar o estado de anomalia e os alertas ativos do animal (CT-03.2, BR-03, BR-04, RNF-02);
     UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01);
-    UC-09.S5 - Associar veterinário responsável por animal e gerir disponibilidades (BR-01, BR-02).
+    UC-05 - Perfil de seguro e validação de consultas junto da seguradora (CT-05.1 a CT-05.8);
+    UC-09.S4 - Inbox da seguradora: pedidos de validação, dossiê, PDF e decisão (CT-09.1 a CT-09.6);
+    UC-09.S5 - Associar clínica/estabelecimento ao animal e gerir disponibilidades (BR-01, BR-02).
 
 servers:
   - url: /
@@ -33,8 +36,284 @@ tags:
     description: Estado e evolução do internamento do animal
   - name: seguradora
     description: Submissão e validação de consultas junto de seguradoras parceiras
+  - name: auth
+    description: Registo, autenticação e sessão de contas
 
 paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Registar conta de tutor
+      description: >-
+        Cria uma conta com papel TUTOR (UC-09.S1). A password é armazenada apenas
+        como hash seguro. Em caso de sucesso devolve sessão autenticada.
+      operationId: registerTutor
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Conta criada e sessão emitida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email já registado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Iniciar sessão
+      description: >-
+        Autentica uma conta existente por email/password e emite sessão JWT
+        assinada pelo backend (UC-09.S1). Falhas devolvem mensagem genérica.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Sessão emitida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Credenciais inválidas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Obter identidade da sessão autenticada
+      description: Devolve os dados mínimos da conta autenticada (UC-09.S1).
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Identidade da sessão.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Terminar sessão
+      description: Termina a sessão autenticada (UC-09.S1). O cliente remove o cookie.
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Sessão terminada.
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/veterinarios:
+    get:
+      tags:
+        - admin
+      summary: Listar veterinários (admin)
+      description: Lista contas de veterinários geridas pelo administrador. Apenas ADMIN.
+      operationId: listVeterinariosAdmin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de veterinários.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VeterinarioAdmin'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - admin
+      summary: Criar conta de veterinário (admin)
+      description: >-
+        Cria uma conta de veterinário gerida pelo administrador (nome, email,
+        password inicial). Não existe registo público de veterinário. Apenas ADMIN.
+      operationId: createVeterinarioAdmin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarioCreateRequest'
+      responses:
+        '201':
+          description: Veterinário criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VeterinarioAdmin'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Já existe um veterinário com o email indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/veterinarios/{veterinarioId}:
+    patch:
+      tags:
+        - admin
+      summary: Editar/desativar conta de veterinário (admin)
+      description: >-
+        Atualiza dados da conta de veterinário (nome, email, password/reset,
+        ativo). Permite desativar/reativar a conta. Apenas ADMIN.
+      operationId: updateVeterinarioAdmin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: veterinarioId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarioUpdateRequest'
+      responses:
+        '200':
+          description: Veterinário atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VeterinarioAdmin'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Acesso reservado a administradores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Veterinário não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Já existe um veterinário com o email indicado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/animais:
     get:
       tags:
@@ -61,6 +340,52 @@ paths:
                   $ref: '#/components/schemas/AnimalSummary'
         '401':
           description: Não autenticado (Token JWT inválido ou em falta).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - animais
+      summary: Registar animal do tutor autenticado
+      description: >-
+        Cria um novo animal e associa-o ao tutor autenticado. (UC-09.S3)
+      operationId: createAnimal
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '201':
+          description: Animal criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (apenas TUTOR).
           content:
             application/json:
               schema:
@@ -109,6 +434,126 @@ paths:
           description: >-
             Forbidden - o tutor autenticado não possui associação com o animal
             (BR-01). Os dados clínicos não são divulgados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - animais
+      summary: Editar animal do tutor autenticado
+      description: >-
+        Atualiza os dados de um animal associado ao tutor autenticado. (UC-09.S3, BR-01)
+      operationId: updateAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: animalId
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '200':
+          description: Animal atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é o tutor dono do animal).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+        - animais
+      summary: Editar animal do tutor autenticado (parcial)
+      description: >-
+        Atualiza os dados de um animal associado ao tutor autenticado. (UC-09.S3, BR-01)
+      operationId: patchAnimal
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: animalId
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalUpsertRequest'
+      responses:
+        '200':
+          description: Animal atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDetails'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é o tutor dono do animal).
           content:
             application/json:
               schema:
@@ -1140,6 +1585,96 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/tutores/me:
+    get:
+      tags:
+        - tutor
+      summary: Consultar perfil do tutor autenticado
+      description: >-
+        Devolve o perfil do tutor autenticado (nome, email, contacto e dados de
+        seguro). (UC-09.S3)
+      operationId: obterPerfilTutor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil do tutor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - tutor
+      summary: Atualizar perfil do tutor autenticado
+      description: >-
+        Atualiza o perfil do tutor autenticado (nome, email, contacto e dados de
+        seguro). Apenas seguradoras parceiras ativas podem ser associadas. (UC-09.S3)
+      operationId: atualizarPerfilTutor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorProfileUpdate'
+      responses:
+        '200':
+          description: Perfil atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorSeguro'
+        '400':
+          description: Pedido inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não TUTOR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Seguradora não parceira/inativa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/seguradoras:
     get:
       tags:
@@ -1379,7 +1914,220 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-components:
+  /api/v1/seguradoras/me/pedidos-validacao:
+    get:
+      tags:
+        - seguradora
+      summary: Listar pedidos de validação da seguradora autenticada
+      description: >-
+        Lista os pedidos de validação de consultas da seguradora parceira
+        autenticada, por ordem de criação descendente. Apenas SEGURADORA.
+        Segurança: a seguradora só vê pedidos da sua própria seguradora parceira.
+      operationId: listarPedidosValidacaoSeguradora
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de pedidos de validação da seguradora.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PedidoValidacao'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não SEGURADORA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/seguradoras/me/pedidos-validacao/{pedidoId}:
+    get:
+      tags:
+        - seguradora
+      summary: Ver detalhe/dossiê de um pedido de validação
+      description: >-
+        Devolve o dossiê completo de um pedido de validação (consulta, animal,
+        tutor, veterinário, documento se existir) para a seguradora autenticada.
+        Apenas SEGURADORA e apenas pedidos da sua própria seguradora.
+      operationId: obterPedidoValidacaoSeguradora
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          description: Identificador do pedido de validação.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Dossiê do pedido de validação.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoValidacaoDossie'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (pedido não pertence a esta seguradora).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pedido de validação não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/seguradoras/me/pedidos-validacao/{pedidoId}/documento/pdf:
+    get:
+      tags:
+        - seguradora
+      summary: Descarregar/ver PDF da consulta de um pedido de validação
+      description: >-
+        Devolve o PDF padrão MIAU da consulta associada ao pedido de validação,
+        para a seguradora autenticada (reutiliza o documento de consulta com
+        autorização para SEGURADORA dona do pedido). Apenas SEGURADORA.
+      operationId: obterPdfConsultaParaSeguradora
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          description: Identificador do pedido de validação.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Documento PDF da consulta.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (pedido não pertence a esta seguradora).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pedido ou documento não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/seguradoras/me/pedidos-validacao/{pedidoId}/decisao:
+    post:
+      tags:
+        - seguradora
+      summary: Registar decisão de validação (ACEITE/RECUSADA) com motivo
+      description: >-
+        Regista a decisão da seguradora sobre um pedido de validação (ACEITE ou
+        RECUSADA) com motivo. Apenas SEGURADORA e apenas pedidos da sua própria
+        seguradora com estado PENDENTE.
+      operationId: registarDecisaoSeguradora
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          description: Identificador do pedido de validação.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisaoSeguradoraRequest'
+      responses:
+        '200':
+          description: Decisão registada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoValidacao'
+        '400':
+          description: Pedido inválido (estado não é ACEITE nem RECUSADA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (pedido não pertence a esta seguradora).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pedido de validação não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflito (pedido já decidido anteriormente).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   securitySchemes:
     bearerAuth:
       type: http
@@ -1416,6 +2164,62 @@ components:
         disponibilidadeId: { type: string, format: uuid }
         veterinarioId: { type: string, format: uuid }
         dataHora: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [nome, email, password]
+      properties:
+        nome:
+          type: string
+          example: Tutor Novo
+        email:
+          type: string
+          format: email
+          example: novo.tutor@miau.pt
+        password:
+          type: string
+          format: password
+          example: Segredo123
+        contacto:
+          type: string
+          nullable: true
+          example: '+351910000099'
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    AuthUser:
+      type: object
+      required: [id, nome, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [TUTOR, VETERINARIO, SEGURADORA, ADMIN]
+        contacto:
+          type: string
+          nullable: true
+    AuthSession:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: JWT assinado pelo backend.
+        user:
+          $ref: '#/components/schemas/AuthUser'
     Error:
       type: object
       required:
@@ -1455,6 +2259,58 @@ components:
             conflictsWith:
               type: string
               description: Identificador do agendamento em conflito.
+    VeterinarioAdmin:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - ativo
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        ativo:
+          type: boolean
+
+    VeterinarioCreateRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+
+    VeterinarioUpdateRequest:
+      type: object
+      description: Pelo menos um campo deve ser fornecido.
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+        ativo:
+          type: boolean
+
     AnimalSummary:
       type: object
       required:
@@ -2012,6 +2868,57 @@ components:
         numeroApolice:
           type: string
 
+    TutorProfileUpdate:
+      type: object
+      required:
+        - name
+        - email
+        - contacto
+        - seguradoraParceiraId
+        - numeroApolice
+      properties:
+        name:
+          type: string
+          description: Nome do tutor.
+        email:
+          type: string
+          format: email
+        contacto:
+          type: string
+        seguradoraParceiraId:
+          type: string
+          format: uuid
+        numeroApolice:
+          type: string
+
+    AnimalUpsertRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        species:
+          type: string
+          nullable: true
+        breed:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        weight:
+          type: number
+          format: float
+          nullable: true
+        microchip:
+          type: string
+          nullable: true
+        clinicalSummary:
+          type: string
+          nullable: true
+
     PedidoValidacao:
       type: object
       required:
@@ -2055,3 +2962,123 @@ components:
         criadoEm:
           type: string
           format: date-time
+
+    PedidoValidacaoDossie:
+      type: object
+      required:
+        - pedido
+        - dossie
+      properties:
+        pedido:
+          $ref: '#/components/schemas/PedidoValidacao'
+        dossie:
+          type: object
+          required:
+            - consulta
+            - animal
+            - tutor
+            - veterinario
+          properties:
+            consulta:
+              type: object
+              required:
+                - consultaId
+                - dataHora
+                - estado
+              properties:
+                consultaId:
+                  type: string
+                  format: uuid
+                dataHora:
+                  type: string
+                  format: date-time
+                estado:
+                  type: string
+                  enum: [AGENDADA, CONCLUIDA]
+                motivo:
+                  type: string
+                  nullable: true
+                concluidaEm:
+                  type: string
+                  format: date-time
+                  nullable: true
+            animal:
+              type: object
+              required:
+                - id
+                - name
+                - species
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                species:
+                  type: string
+                breed:
+                  type: string
+                  nullable: true
+                birthDate:
+                  type: string
+                  format: date
+                  nullable: true
+                microchip:
+                  type: string
+                  nullable: true
+            tutor:
+              type: object
+              required:
+                - nome
+                - email
+              properties:
+                tutorId:
+                  type: string
+                  format: uuid
+                nome:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                contacto:
+                  type: string
+                  nullable: true
+            veterinario:
+              type: object
+              required:
+                - name
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+            documento:
+              type: object
+              nullable: true
+              properties:
+                documentoId:
+                  type: string
+                  format: uuid
+                versaoTemplate:
+                  type: string
+                emitidoEm:
+                  type: string
+                  format: date-time
+                hashSha256:
+                  type: string
+                downloadUrl:
+                  type: string
+
+    DecisaoSeguradoraRequest:
+      type: object
+      required:
+        - estado
+      properties:
+        estado:
+          type: string
+          enum: [ACEITE, RECUSADA]
+          description: Decisão da seguradora sobre o pedido de validação.
+        motivoDecisao:
+          type: string
+          description: Motivo da decisão (obrigatório para RECUSADA, recomendado para ACEITE).

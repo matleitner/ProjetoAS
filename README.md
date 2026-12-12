@@ -43,9 +43,10 @@ npm run dev:web               # http://127.0.0.1:3000 (Web)
 A web lê o JWT do cookie `miau_token` (definido para `http://127.0.0.1:3000`).
 O segredo por omissão é `miau-local-dev-secret` (`JWT_SECRET` no `.env`).
 
-### Opção A — página de login (dev)
-Com a web a correr, abre `http://127.0.0.1:3000/login` e escolhe um perfil.
-A página gera o JWT no browser e define o cookie (não altera a lógica do backend).
+### Opção A — página de login
+Com a web a correr, abre `http://127.0.0.1:3000/login`.
+- **Credenciais (API)**: `admin@miau.pt` / `Admin123!` (ADMIN), `marta.vet@miau.pt` / `Vet123!` (VETERINARIO), `pedro.vet@miau.pt` / `Vet123!` (VETERINARIO).
+- **Perfis dev**: a página também permite gerar JWT local para perfis seed (útil para tutores).
 
 ### Opção B — gerar token com `node -e` e colocar no cookie
 
@@ -63,6 +64,15 @@ node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'ccccccc
 
 # Veterinário Dr. Pedro (VETERINARIO)
 node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',role:'VETERINARIO'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Seguradora PetSeguro (SEGURADORA) — inbox de validação de consultas
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'11111111-aaaa-4bbb-8ccc-111111111111',role:'SEGURADORA'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Seguradora AnimalCare (SEGURADORA) — isolamento de pedidos por seguradora
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'22222222-aaaa-4bbb-8ccc-222222222222',role:'SEGURADORA'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
+
+# Administrador (ADMIN) — gestão de veterinários
+node -e "import('jsonwebtoken').then(j=>console.log(j.default.sign({sub:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',role:'ADMIN'}, process.env.JWT_SECRET||'miau-local-dev-secret',{algorithm:'HS256',expiresIn:'1h'})))"
 ```
 
 Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
@@ -72,7 +82,7 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
   ```
 - ou DevTools → Application/Storage → Cookies → `http://127.0.0.1:3000` → `miau_token` = `<TOKEN>`.
 
-> Nota: o perfil "Seguradora" não está modelado no backend/seed atual (não há papel/permissões de seguradora). A página `/login` inclui um perfil de demonstração, mas os endpoints protegidos por papel continuarão a aplicar as regras existentes (TUTOR/VETERINARIO).
+> Nota: o papel SEGURADORA está modelado no backend (JWT com `role: 'SEGURADORA'`). A página `/login` inclui perfis de seguradora (PetSeguro, AnimalCare) que podem aceder à área `/seguradora` (Inbox Seguradora) para listar pedidos de validação, ver dossiês, descarregar PDFs e registar decisões (ACEITE/RECUSADA).
 
 ## Estado dos épicos
 
@@ -85,9 +95,12 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 | UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` |
 | UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
 | UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
+| UC-09 Gestão de contas e acesso / administração de veterinários | S1, S2 | CT-09.1, CT-09.2, CT-09.3 | `ct-09.*.spec.js` |
+| UC-09 Inbox da seguradora (validação de consultas) | S4 | CT-09.1 a CT-09.6 | `ct-09.seguradora.spec.js` |
 | UC-09 Clínica associada / disponibilidades | S5 | CT-09.S5.1-4 | `ct-09.s5.spec.js` |
 
 O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
+UC-09.S2 (CT-09.3): conta ADMIN default no seed; veterinários criados/geridos por ADMIN (sem registo público de veterinário); login por credenciais via API.
 UC-09.S5: o tutor associa uma clínica/estabelecimento ao animal (`/`); cada clínica tem médicos com horários. O médico gere disponibilidades (`/disponibilidades`) e a marcação (`/consultas`) mostra apenas médicos/horários da clínica associada (BR-02 preservado).
 Estratégia de teste: `docs/adr/ADR-002-estrategia-teste.md`. CI: `.github/workflows/tests.yml`.
 

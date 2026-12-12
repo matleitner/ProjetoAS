@@ -17,7 +17,8 @@
     "db:setup": "node apps/api/scripts/setup-db.js",
     "db:reset": "node apps/api/scripts/reset-db.js",
     "test:e2e": "playwright test",
-    "test:e2e:ct-01.1": "playwright test tests/e2e/ct-01.1.spec.js"
+    "test:e2e:ct-01.1": "playwright test tests/e2e/ct-01.1.spec.js",
+    "test:e2e:ct-09": "playwright test tests/e2e/ct-09.seguradora.spec.js"
   },
   "dependencies": {
     "jsonwebtoken": "9.0.3",
