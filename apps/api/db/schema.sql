@@ -1,3 +1,7 @@
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS consulta_documentos;
+DROP TABLE IF EXISTS pedidos_validacao_consulta;
 DROP TABLE IF EXISTS evolucao_internamento;
 DROP TABLE IF EXISTS boletins;
 DROP TABLE IF EXISTS limites_alerta;
@@ -12,10 +16,22 @@ DROP TABLE IF EXISTS disponibilidades;
 DROP TABLE IF EXISTS veterinarios;
 DROP TABLE IF EXISTS animals;
 DROP TABLE IF EXISTS tutors;
+DROP TABLE IF EXISTS seguradoras_parceiras;
+
+CREATE TABLE IF NOT EXISTS seguradoras_parceiras (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  nome VARCHAR(120) NOT NULL,
+  ativa TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tutors (
   id CHAR(36) NOT NULL PRIMARY KEY,
-  name VARCHAR(120) NOT NULL
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(255) NULL,
+  contacto VARCHAR(40) NULL,
+  seguradora_parceira_id CHAR(36) NULL,
+  numero_apolice VARCHAR(80) NULL,
+  CONSTRAINT fk_tutors_seguradora FOREIGN KEY (seguradora_parceira_id) REFERENCES seguradoras_parceiras(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS animals (
@@ -155,3 +171,23 @@ CREATE TABLE IF NOT EXISTS boletins (
   CONSTRAINT fk_boletins_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
   CONSTRAINT fk_boletins_tutor FOREIGN KEY (tutor_id) REFERENCES tutors(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pedidos_validacao_consulta (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  consulta_id CHAR(36) NOT NULL,
+  tutor_id CHAR(36) NOT NULL,
+  animal_id CHAR(36) NOT NULL,
+  seguradora_parceira_id CHAR(36) NOT NULL,
+  numero_apolice VARCHAR(80) NOT NULL,
+  estado ENUM('PENDENTE','ACEITE','RECUSADA') NOT NULL,
+  motivo_decisao TEXT NULL,
+  decidido_em DATETIME NULL,
+  submetido_por CHAR(36) NOT NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_pedido_consulta FOREIGN KEY (consulta_id) REFERENCES consultas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pedido_tutor FOREIGN KEY (tutor_id) REFERENCES tutors(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pedido_animal FOREIGN KEY (animal_id) REFERENCES animals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pedido_seguradora FOREIGN KEY (seguradora_parceira_id) REFERENCES seguradoras_parceiras(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET FOREIGN_KEY_CHECKS = 1;
