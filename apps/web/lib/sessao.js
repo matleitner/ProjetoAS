@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 
-export const ROLE_LABEL = { TUTOR: 'Tutor', VETERINARIO: 'Veterinário', SEGURADORA: 'Seguradora' };
+export const ROLE_LABEL = { TUTOR: 'Tutor', VETERINARIO: 'Veterinário', ADMIN: 'Administrador', SEGURADORA: 'Seguradora' };
 
 // Papel do token no cookie, só para adaptar a interface; quem autoriza é sempre a API.
 function readRoleFromCookie() {

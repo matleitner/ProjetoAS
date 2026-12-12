@@ -13,7 +13,8 @@ const LINKS = [
   { href: '/monitorizacao', label: 'Monitorização', icon: '📈' },
   { href: '/passaporte-clinico', label: 'Passaporte Clínico', icon: '📋' },
   { href: '/boletim', label: 'Boletim diário', icon: '✉', roles: ['VETERINARIO'] },
-  { href: '/login', label: 'Login (dev)', icon: '🔑' },
+  { href: '/admin/veterinarios', label: 'Veterinários (admin)', icon: '⚙', roles: ['ADMIN'] },
+  { href: '/login', label: 'Login', icon: '🔑' },
 ];
 
 export default function Layout({ children }) {
