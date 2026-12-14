@@ -104,6 +104,14 @@ export async function handleVeterinariosRoutes(req, res, url) {
         if (typeof dataHora !== 'string' || !DATE_TIME_PATTERN.test(dataHora)) {
           throw new ValidationError('dataHora é obrigatória no formato ISO-8601 UTC (ex.: 2026-12-20T09:00:00Z).');
         }
+        // O Date aceita 30 de fevereiro e passa-o para março: comparar com o texto recebido.
+        const quando = new Date(dataHora);
+        if (Number.isNaN(quando.getTime()) || quando.toISOString().slice(0, 19) !== dataHora.slice(0, 19)) {
+          throw new ValidationError('dataHora não é uma data válida.');
+        }
+        if (quando.getTime() <= Date.now()) {
+          throw new ValidationError('dataHora tem de ser no futuro.');
+        }
         try {
           const created = await insertDisponibilidade({ veterinarioId: auth.tutorId, dataHora });
           sendJson(res, 201, created, headers);

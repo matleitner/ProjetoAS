@@ -10,8 +10,8 @@ const DRA_MARTA_ID = VETERINARIO_ID; // Dra. Marta (Lisboa)
 const CLINICA_LISBOA_ID = 'c1c1c1c1-0000-4000-8000-000000000001';
 const CLINICA_PORTO_ID = 'c1c1c1c1-0000-4000-8000-000000000002';
 
-const NOVO_SLOT_PEDRO = '2026-12-20T09:00:00Z';
-const NOVO_SLOT_PEDRO_2 = '2026-12-20T09:30:00Z';
+const NOVO_SLOT_PEDRO = '2027-12-20T09:00:00Z';
+const NOVO_SLOT_PEDRO_2 = '2027-12-20T09:30:00Z';
 
 test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilidades', () => {
   test('CT-09.S5.1 Médico define disponibilidade e tutor vê slots da clínica associada', async ({ page, request }) => {
@@ -139,12 +139,21 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
     expect((await criado.json()).clinicaId).toBe(CLINICA_PORTO_ID);
   });
 
+  test('CT-09.S5.6 Datas impossíveis ou passadas são recusadas', async ({ request }) => {
+    for (const dataHora of ['2027-13-40T09:00:00Z', '2027-02-30T09:00:00Z', '2020-01-01T09:00:00Z']) {
+      const res = await request.post(`${API_URL}/api/v1/veterinarios/me/disponibilidades`, {
+        headers: { Authorization: `Bearer ${makeVetToken(DR_PEDRO_ID)}` }, data: { dataHora },
+      });
+      expect(res.status(), dataHora).toBe(400);
+    }
+  });
+
   test('CT-09.S5.4 Médico gere disponibilidades na UI', async ({ page }) => {
     const vetToken = makeVetToken(DR_PEDRO_ID);
     await page.context().addCookies([{ name: 'miau_token', value: vetToken, url: WEB_URL }]);
     await page.goto(`${WEB_URL}/disponibilidades`);
     await expect(page.getByRole('heading', { name: 'MIAU — Disponibilidades' })).toBeVisible();
-    await page.getByTestId('disp-datetime').fill('2026-12-21T10:00');
+    await page.getByTestId('disp-datetime').fill('2027-12-21T10:00');
     await page.getByTestId('disp-criar').click();
     await expect(page.getByTestId('disp-message')).toContainText('Disponibilidade criada');
     await expect(page.locator('[data-testid="disp-row"]').first()).toBeVisible();
