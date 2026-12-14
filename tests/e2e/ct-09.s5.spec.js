@@ -104,25 +104,22 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
       headers: { Authorization: `Bearer ${vetToken}`, 'Content-Type': 'application/json' },
       data: { dataHora: NOVO_SLOT_PEDRO_2 },
     });
-    expect([201, 409]).toContain(createRes.status());
+    expect(createRes.status()).toBe(201);
 
     const first = await request.post(`${API_URL}/api/v1/consultas`, {
       headers: { Authorization: `Bearer ${tutorBruno}`, 'Content-Type': 'application/json' },
       data: { animalId: MILO_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO_2, motivo: 'Rotina' },
     });
-    if (first.status() === 201) {
-      const created = await first.json();
-      const second = await request.post(`${API_URL}/api/v1/consultas`, {
-        headers: { Authorization: `Bearer ${tutorBruno}`, 'Content-Type': 'application/json' },
-        data: { animalId: MILO_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO_2, motivo: 'Duplicado' },
-      });
-      expect(second.status()).toBe(409);
-      const conflict = await second.json();
-      expect(conflict.message).toMatch(/já não está disponível/i);
-      expect(conflict.details.conflictsWith).toBe(created.consultaId);
-    } else {
-      expect(first.status()).toBe(409);
-    }
+    expect(first.status()).toBe(201);
+    const created = await first.json();
+    const second = await request.post(`${API_URL}/api/v1/consultas`, {
+      headers: { Authorization: `Bearer ${tutorBruno}`, 'Content-Type': 'application/json' },
+      data: { animalId: MILO_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO_2, motivo: 'Duplicado' },
+    });
+    expect(second.status()).toBe(409);
+    const conflict = await second.json();
+    expect(conflict.message).toMatch(/já não está disponível/i);
+    expect(conflict.details.conflictsWith).toBe(created.consultaId);
   });
 
   test('CT-09.S5.5 Admin cria veterinário com clínica', async ({ request }) => {
@@ -163,6 +160,21 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
     } finally {
       await request.patch(vetUrl, { headers: admin, data: { ativo: true } });
     }
+  });
+
+  test('CT-09.S5.8 Veterinário de outra clínica não acede nem recebe marcações', async ({ request }) => {
+    const ana = { Authorization: `Bearer ${makeToken(TUTOR_ID)}` };
+    await request.put(`${API_URL}/api/v1/animais/${ANIMAL_ID}/clinica`, {
+      headers: ana, data: { clinicaId: CLINICA_LISBOA_ID },
+    });
+    const dados = await request.get(`${API_URL}/api/v1/animais/${ANIMAL_ID}/telemetria`, {
+      headers: { Authorization: `Bearer ${makeVetToken(DR_PEDRO_ID)}` },
+    });
+    expect(dados.status()).toBe(403);
+    const marcar = await request.post(`${API_URL}/api/v1/consultas`, {
+      headers: ana, data: { animalId: ANIMAL_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO },
+    });
+    expect(marcar.status()).toBe(400);
   });
 
   test('CT-09.S5.4 Médico gere disponibilidades na UI', async ({ page }) => {
