@@ -86,17 +86,17 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 
 ## Estado dos épicos
 
-| UC | Slice | CT | Teste E2E |
-|----|-------|----|-----------|
-| UC-01 Histórico clínico / restrição de acesso | S1, S2 | CT-01.1, CT-01.2 | `ct-01.*.spec.js` |
-| UC-02 Marcar consulta / conflito de horário | S1, S2 | CT-02.1, CT-02.2 | `ct-02.*.spec.js` |
-| UC-03 Monitorizar parâmetros vitais (2.º épico) | S1, S2 | CT-03.1, CT-03.2 | `ct-03.*.spec.js` |
-| UC-04 Estado de internamento | S1 | CT-04.1 | `ct-04.1.spec.js` |
-| UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` |
-| UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
-| UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
-| UC-09 Inbox da seguradora (validação de consultas) | S4 | CT-09.1 a CT-09.6 | `ct-09.seguradora.spec.js` |
-| UC-09 Gestão de contas e acesso / administração de veterinários | S1, S2 | CT-09.1, CT-09.2, CT-09.3 | `ct-09.*.spec.js` |
+| UC | Slice | CT | Teste E2E | JIRA |
+|----|-------|----|-----------|------|
+| UC-01 Histórico clínico / restrição de acesso | S1, S2 | CT-01.1, CT-01.2 | `ct-01.*.spec.js` | |
+| UC-02 Marcar consulta / conflito de horário | S1, S2 | CT-02.1, CT-02.2 | `ct-02.*.spec.js` | |
+| UC-03 Monitorizar parâmetros vitais (2.º épico) | S1, S2 | CT-03.1, CT-03.2 | `ct-03.*.spec.js` | |
+| UC-04 Estado de internamento | S1 | CT-04.1 | `ct-04.1.spec.js` | |
+| UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` | |
+| UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` | |
+| UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` | |
+| UC-09 Inbox da seguradora (validação de consultas) | S4 | CT-09.1 a CT-09.6 | `ct-09.seguradora.spec.js` | MIAU-70 |
+| UC-09 Gestão de contas e acesso / administração de veterinários | S1, S2 | CT-09.1, CT-09.2, CT-09.3 | `ct-09.*.spec.js` | |
 
 O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
 UC-09.S2 (CT-09.3): conta ADMIN default no seed; veterinários criados/geridos por ADMIN (sem registo público de veterinário); login por credenciais via API.
