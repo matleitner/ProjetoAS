@@ -1,18 +1,16 @@
 import { AuthError, verifyBearerToken } from '../../auth/jwt.js';
-import { sendError } from '../../http.js';
+import { sendError, sendJson } from '../../http.js';
 import { corsHeaders } from '../animais/routes.js';
 import { ConflictError, ValidationError } from '../consultas/service.js';
 import { NotFoundError } from '../animais/service.js';
 import {
   deleteDisponibilidade,
   findAllClinicas,
-  findAllVeterinarios,
   findDisponibilidadeById,
   findDisponibilidadesByVeterinario,
   insertDisponibilidade,
 } from '../../persistence/mysql.js';
 
-const VETS_ROUTE = /^\/api\/v1\/veterinarios\/?$/;
 const CLINICAS_ROUTE = /^\/api\/v1\/clinicas\/?$/;
 const MY_DISP_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/?$/;
 const MY_DISP_ITEM_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/([^/]+)\/?$/;
@@ -34,19 +32,13 @@ function readJsonBody(req) {
   });
 }
 
-function sendJson(res, status, payload, headers) {
-  res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(payload));
-}
-
 export async function handleVeterinariosRoutes(req, res, url) {
   const headers = corsHeaders(req);
-  const isList = VETS_ROUTE.test(url.pathname);
   const isClinicas = CLINICAS_ROUTE.test(url.pathname);
   const isMyDisp = MY_DISP_ROUTE.test(url.pathname);
   const dispItemMatch = MY_DISP_ITEM_ROUTE.exec(url.pathname);
 
-  if (!isList && !isClinicas && !isMyDisp && !dispItemMatch) return false;
+  if (!isClinicas && !isMyDisp && !dispItemMatch) return false;
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, headers);
@@ -75,17 +67,6 @@ export async function handleVeterinariosRoutes(req, res, url) {
       return true;
     }
 
-    // GET /api/v1/veterinarios - lista para seleção (qualquer utilizador autenticado)
-    if (isList) {
-      if (req.method !== 'GET') {
-        sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
-        return true;
-      }
-      const vets = await findAllVeterinarios();
-      sendJson(res, 200, vets, headers);
-      return true;
-    }
-
     // Disponibilidades próprias (apenas VETERINARIO)
     if (auth.role !== 'VETERINARIO') {
       sendError(res, 403, 'Forbidden', 'Apenas médicos veterinários podem gerir disponibilidades.', undefined, headers);
@@ -103,6 +84,14 @@ export async function handleVeterinariosRoutes(req, res, url) {
         const { dataHora } = body ?? {};
         if (typeof dataHora !== 'string' || !DATE_TIME_PATTERN.test(dataHora)) {
           throw new ValidationError('dataHora é obrigatória no formato ISO-8601 UTC (ex.: 2026-12-20T09:00:00Z).');
+        }
+        // O Date aceita 30 de fevereiro e passa-o para março: comparar com o texto recebido.
+        const quando = new Date(dataHora);
+        if (Number.isNaN(quando.getTime()) || quando.toISOString().slice(0, 19) !== dataHora.slice(0, 19)) {
+          throw new ValidationError('dataHora não é uma data válida.');
+        }
+        if (quando.getTime() <= Date.now()) {
+          throw new ValidationError('dataHora tem de ser no futuro.');
         }
         try {
           const created = await insertDisponibilidade({ veterinarioId: auth.tutorId, dataHora });
@@ -133,10 +122,9 @@ export async function handleVeterinariosRoutes(req, res, url) {
       if (!existing || existing.veterinarioId !== auth.tutorId) {
         throw new NotFoundError('Disponibilidade não encontrada.');
       }
-      if (existing.ocupada) {
+      if (!(await deleteDisponibilidade(disponibilidadeId))) {
         throw new ConflictError('Não é possível remover uma disponibilidade com consulta marcada.');
       }
-      await deleteDisponibilidade(disponibilidadeId);
       res.writeHead(204, headers);
       res.end();
       return true;

@@ -6,11 +6,6 @@ import { diaLisboa, formatDataHora, formatDiaSemana, formatHora } from '../lib/d
 const MOTIVO_PADRAO = 'Consulta de rotina';
 
 const slotKey = (slot) => `${slot.veterinarioId}|${slot.dataHora}`;
-const nomeVet = (slotOrId, slots = []) => {
-  if (typeof slotOrId === 'object' && slotOrId) return slotOrId.veterinarioNome ?? 'Médico veterinário';
-  const found = slots.find((s) => s.veterinarioId === slotOrId);
-  return found?.veterinarioNome ?? 'Médico veterinário';
-};
 
 async function fetchSlotsLivres(token, animalId) {
   const consultas = await fetchApi(`/api/v1/consultas?animalId=${encodeURIComponent(animalId)}`, token);
@@ -76,7 +71,7 @@ function SlotPicker({ slots, selected, onSelect, labelledBy }) {
                   onClick={() => onSelect(key)}
                 >
                   <strong>{formatHora(slot.dataHora)}</strong>
-                  <span>{slot.veterinarioNome ?? nomeVet(slot.veterinarioId, slots)}</span>
+                  <span>{slot.veterinarioNome}</span>
                 </button>
               );
             })}
@@ -171,7 +166,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
         return;
       }
 
-      setConfirmation({ ...body, animalName: animal?.name, motivo: motivo.trim() || MOTIVO_PADRAO, veterinarioNome: escolhido?.veterinarioNome ?? nomeVet(body.veterinarioId, availableSlots) });
+      setConfirmation({ ...body, animalName: animal?.name, motivo: motivo.trim() || MOTIVO_PADRAO, veterinarioNome: escolhido?.veterinarioNome });
       setAvailableSlots((prev) => prev.filter((slot) => slotKey(slot) !== selected));
       setSelected('');
       setMotivo('');
@@ -203,7 +198,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
           <dl className="booking-summary-list">
             <dt>Animal</dt><dd>{confirmation.animalName}</dd>
             <dt>Quando</dt><dd>{formatDataHora(confirmation.dataHora)}</dd>
-            <dt>Veterinário</dt><dd>{confirmation.veterinarioNome ?? nomeVet(confirmation.veterinarioId, availableSlots)}</dd>
+            <dt>Veterinário</dt><dd>{confirmation.veterinarioNome}</dd>
             <dt>Motivo</dt><dd>{confirmation.motivo}</dd>
           </dl>
           <div className="actions" style={{ justifyContent: 'center' }}>
@@ -249,7 +244,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
                   {availableSlots.slice(0, 4).map((slot) => (
                     <li key={slotKey(slot)}>
                       <button type="button" className="link-button" onClick={() => escolher(slotKey(slot))}>
-                        {formatDataHora(slot.dataHora)} — {slot.veterinarioNome ?? nomeVet(slot.veterinarioId, availableSlots)}
+                        {formatDataHora(slot.dataHora)} — {slot.veterinarioNome}
                       </button>
                     </li>
                   ))}
@@ -278,7 +273,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
             <dt>Animal</dt><dd>{animal?.name ?? '—'}</dd>
             <dt>Dia</dt><dd>{escolhido ? formatDiaSemana(escolhido.dataHora) : '—'}</dd>
             <dt>Hora</dt><dd>{escolhido ? formatHora(escolhido.dataHora) : '—'}</dd>
-            <dt>Veterinário</dt><dd>{escolhido ? (escolhido.veterinarioNome ?? nomeVet(escolhido.veterinarioId, availableSlots)) : '—'}</dd>
+            <dt>Veterinário</dt><dd>{escolhido?.veterinarioNome ?? '—'}</dd>
             <dt>Motivo</dt><dd>{motivo.trim() || MOTIVO_PADRAO}</dd>
           </dl>
           {message && <p role="alert" style={{ marginTop: 12 }}>{message}</p>}

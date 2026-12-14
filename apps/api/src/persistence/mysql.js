@@ -188,18 +188,11 @@ function toConsulta(row) {
 
 export async function findVeterinarioById(veterinarioId) {
   const [rows] = await getPool().execute(
-    'SELECT id, name FROM veterinarios WHERE id = ? LIMIT 1',
+    'SELECT id, name, ativo FROM veterinarios WHERE id = ? LIMIT 1',
     [veterinarioId],
   );
 
   return rows[0] ?? null;
-}
-
-export async function findAllVeterinarios() {
-  const [rows] = await getPool().execute(
-    'SELECT id, name, clinica_id FROM veterinarios ORDER BY name ASC',
-  );
-  return rows.map((r) => ({ id: r.id, name: r.name, clinicaId: r.clinica_id }));
 }
 
 export async function findAllClinicas() {
@@ -313,15 +306,18 @@ export async function findDisponibilidadeById(disponibilidadeId) {
 }
 
 export async function deleteDisponibilidade(disponibilidadeId) {
+  // Num só comando: uma marcação feita entretanto impede a remoção.
   const [result] = await getPool().execute(
-    'DELETE FROM disponibilidades WHERE id = ?',
-    [disponibilidadeId],
+    `DELETE FROM disponibilidades
+      WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM consultas WHERE disponibilidade_id = ?)`,
+    [disponibilidadeId, disponibilidadeId],
   );
   return result.affectedRows > 0;
 }
 
 export async function findAvailableSlots(filters = {}) {
-  const conditions = ['c.id IS NULL'];
+  const conditions = ['c.id IS NULL', 'v.ativo = 1'];
   const params = [];
 
   if (filters.veterinarioId) {
@@ -1029,7 +1025,7 @@ export async function findVeterinarioByEmail(email) {
 
 export async function listVeterinariosAdmin() {
   const [rows] = await getPool().execute(
-    `SELECT id, name, email, ativo
+    `SELECT id, name, email, ativo, clinica_id
        FROM veterinarios
       ORDER BY name ASC, email ASC`,
   );
@@ -1038,36 +1034,38 @@ export async function listVeterinariosAdmin() {
     name: r.name,
     email: r.email,
     ativo: Boolean(r.ativo),
+    clinicaId: r.clinica_id,
   }));
 }
 
 export async function findVeterinarioAdminById(veterinarioId) {
   const [rows] = await getPool().execute(
-    'SELECT id, name, email, ativo FROM veterinarios WHERE id = ? LIMIT 1',
+    'SELECT id, name, email, ativo, clinica_id FROM veterinarios WHERE id = ? LIMIT 1',
     [veterinarioId],
   );
   const r = rows[0];
   if (!r) return null;
-  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo) };
+  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo), clinicaId: r.clinica_id };
 }
 
-export async function createVeterinario({ name, email, passwordHash }) {
+export async function createVeterinario({ name, email, passwordHash, clinicaId = null }) {
   const id = randomUUID();
   await getPool().execute(
-    `INSERT INTO veterinarios (id, name, email, password_hash, ativo)
-     VALUES (?, ?, ?, ?, 1)`,
-    [id, name, email, passwordHash],
+    `INSERT INTO veterinarios (id, name, email, password_hash, clinica_id, ativo)
+     VALUES (?, ?, ?, ?, ?, 1)`,
+    [id, name, email, passwordHash, clinicaId],
   );
-  return { id, name, email, ativo: true };
+  return { id, name, email, ativo: true, clinicaId };
 }
 
-export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo }) {
+export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo, clinicaId }) {
   const fields = [];
   const params = [];
   if (name !== undefined) { fields.push('name = ?'); params.push(name); }
   if (email !== undefined) { fields.push('email = ?'); params.push(email); }
   if (passwordHash !== undefined) { fields.push('password_hash = ?'); params.push(passwordHash); }
   if (ativo !== undefined) { fields.push('ativo = ?'); params.push(ativo ? 1 : 0); }
+  if (clinicaId !== undefined) { fields.push('clinica_id = ?'); params.push(clinicaId); }
   if (fields.length === 0) return findVeterinarioAdminById(veterinarioId);
   params.push(veterinarioId);
   await getPool().execute(

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../../lib/animais';
 
-const INITIAL_FORM = { name: '', email: '', password: '' };
+const INITIAL_FORM = { name: '', email: '', password: '', clinicaId: '' };
 
 export async function getServerSideProps(context) {
   const token = readCookie(context.req.headers.cookie, 'miau_token');
@@ -15,14 +15,17 @@ export async function getServerSideProps(context) {
   }
 
   try {
-    const veterinarios = await fetchApi('/api/v1/admin/veterinarios', token);
-    return { props: { token, role: viewer.role, veterinarios, error: null } };
+    const [veterinarios, clinicas] = await Promise.all([
+      fetchApi('/api/v1/admin/veterinarios', token),
+      fetchApi('/api/v1/clinicas', token),
+    ]);
+    return { props: { token, role: viewer.role, veterinarios, clinicas, error: null } };
   } catch (error) {
     return { props: { token, role: viewer.role, veterinarios: [], error: error.message } };
   }
 }
 
-export default function AdminVeterinariosPage({ token, role, veterinarios: initialVeterinarios, error }) {
+export default function AdminVeterinariosPage({ token, role, veterinarios: initialVeterinarios, clinicas = [], error }) {
   const [veterinarios, setVeterinarios] = useState(initialVeterinarios);
   const [form, setForm] = useState(INITIAL_FORM);
   const [status, setStatus] = useState(null);
@@ -63,7 +66,7 @@ export default function AdminVeterinariosPage({ token, role, veterinarios: initi
     }
   }
 
-  async function toggleAtivo(vet) {
+  async function atualizar(vet, patch, mensagem) {
     setStatus(null);
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/admin/veterinarios/${vet.id}`, {
@@ -72,14 +75,14 @@ export default function AdminVeterinariosPage({ token, role, veterinarios: initi
           'content-type': 'application/json',
           authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ ativo: !vet.ativo }),
+        body: JSON.stringify(patch),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         setStatus({ ok: false, text: payload.message || 'Erro ao atualizar veterinário.' });
         return;
       }
-      setStatus({ ok: true, text: `Veterinário ${payload.ativo ? 'reativado' : 'desativado'}: ${payload.name}.` });
+      setStatus({ ok: true, text: mensagem(payload) });
       await refresh();
     } catch (e) {
       setStatus({ ok: false, text: e.message });
@@ -113,6 +116,13 @@ export default function AdminVeterinariosPage({ token, role, veterinarios: initi
                 <label htmlFor="vet-password">Password inicial</label>
                 <input id="vet-password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={8} required />
               </div>
+              <div className="field">
+                <label htmlFor="vet-clinica">Clínica</label>
+                <select id="vet-clinica" value={form.clinicaId} onChange={(e) => setForm({ ...form, clinicaId: e.target.value })} required>
+                  <option value="">Selecionar clínica…</option>
+                  {clinicas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                </select>
+              </div>
               <div className="actions">
                 <button type="submit" disabled={saving}>{saving ? 'A criar…' : 'Criar veterinário'}</button>
               </div>
@@ -129,6 +139,7 @@ export default function AdminVeterinariosPage({ token, role, veterinarios: initi
                   <tr>
                     <th>Nome</th>
                     <th>Email</th>
+                    <th>Clínica</th>
                     <th>Estado</th>
                     <th>Ação</th>
                   </tr>
@@ -138,9 +149,19 @@ export default function AdminVeterinariosPage({ token, role, veterinarios: initi
                     <tr key={vet.id} data-testid={`vet-row-${vet.email}`}>
                       <td>{vet.name}</td>
                       <td>{vet.email}</td>
+                      <td>
+                        <select
+                          aria-label={`Clínica de ${vet.name}`}
+                          value={vet.clinicaId ?? ''}
+                          onChange={(e) => atualizar(vet, { clinicaId: e.target.value }, (v) => `Clínica atualizada: ${v.name}.`)}
+                        >
+                          <option value="" disabled>Sem clínica</option>
+                          {clinicas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                        </select>
+                      </td>
                       <td>{vet.ativo ? 'Ativo' : 'Desativado'}</td>
                       <td>
-                        <button type="button" className="secondary" onClick={() => toggleAtivo(vet)}>
+                        <button type="button" className="secondary" onClick={() => atualizar(vet, { ativo: !vet.ativo }, (v) => `Veterinário ${v.ativo ? 'reativado' : 'desativado'}: ${v.name}.`)}>
                           {vet.ativo ? 'Desativar' : 'Reativar'}
                         </button>
                       </td>

@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
-import { formatDataHora } from '../lib/datas.js';
-
-function toIsoUtc(datetimeLocal) {
-  // datetime-local gives "YYYY-MM-DDTHH:MM" (sem timezone). Tratamos como UTC para consistência com o sistema.
-  if (!datetimeLocal) return '';
-  return `${datetimeLocal.length === 16 ? datetimeLocal + ':00' : datetimeLocal}Z`;
-}
+import { formatDataHora, inputLocalParaIso } from '../lib/datas.js';
 
 export async function getServerSideProps({ req }) {
   const token = readCookie(req.headers.cookie, 'miau_token');
@@ -40,7 +34,7 @@ export default function DisponibilidadesPage({ token, items: initial, error }) {
   async function criar(e) {
     e.preventDefault();
     setMessage(null);
-    const iso = toIsoUtc(dataHora);
+    const iso = inputLocalParaIso(dataHora);
     if (!iso) { setMessage('Indique uma data e hora.'); return; }
     setBusy(true);
     try {
@@ -98,7 +92,7 @@ export default function DisponibilidadesPage({ token, items: initial, error }) {
           <section className="card" aria-labelledby="nova-disp">
             <h2 id="nova-disp">Propor novo horário</h2>
             <form onSubmit={criar} className="inline-form">
-              <label htmlFor="dataHora">Data e hora (UTC)</label>
+              <label htmlFor="dataHora">Data e hora (Lisboa)</label>
               <input
                 id="dataHora"
                 data-testid="disp-datetime"
