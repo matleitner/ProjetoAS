@@ -118,7 +118,7 @@ export async function createConsulta(tutorId, body) {
   }
 
   const veterinario = await findVeterinarioById(veterinarioId);
-  if (!veterinario) {
+  if (!veterinario?.ativo) {
     throw new NotFoundError('Serviço veterinário não encontrado.');
   }
 

@@ -188,7 +188,7 @@ function toConsulta(row) {
 
 export async function findVeterinarioById(veterinarioId) {
   const [rows] = await getPool().execute(
-    'SELECT id, name FROM veterinarios WHERE id = ? LIMIT 1',
+    'SELECT id, name, ativo FROM veterinarios WHERE id = ? LIMIT 1',
     [veterinarioId],
   );
 
@@ -324,7 +324,7 @@ export async function deleteDisponibilidade(disponibilidadeId) {
 }
 
 export async function findAvailableSlots(filters = {}) {
-  const conditions = ['c.id IS NULL'];
+  const conditions = ['c.id IS NULL', 'v.ativo = 1'];
   const params = [];
 
   if (filters.veterinarioId) {

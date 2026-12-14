@@ -148,6 +148,23 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
     }
   });
 
+  test('CT-09.S5.7 Veterinário desativado não recebe marcações', async ({ request }) => {
+    const admin = { Authorization: `Bearer ${makeAdminToken()}` };
+    const tutor = { Authorization: `Bearer ${makeToken(OTHER_TUTOR_ID)}` };
+    const vetUrl = `${API_URL}/api/v1/admin/veterinarios/${DR_PEDRO_ID}`;
+    await request.patch(vetUrl, { headers: admin, data: { ativo: false } });
+    try {
+      const slots = await (await request.get(`${API_URL}/api/v1/consultas`, { headers: tutor })).json();
+      expect(slots.filter((s) => s.animalId === null && s.veterinarioId === DR_PEDRO_ID)).toHaveLength(0);
+      const marcar = await request.post(`${API_URL}/api/v1/consultas`, {
+        headers: tutor, data: { animalId: MILO_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO },
+      });
+      expect(marcar.status()).toBe(404);
+    } finally {
+      await request.patch(vetUrl, { headers: admin, data: { ativo: true } });
+    }
+  });
+
   test('CT-09.S5.4 Médico gere disponibilidades na UI', async ({ page }) => {
     const vetToken = makeVetToken(DR_PEDRO_ID);
     await page.context().addCookies([{ name: 'miau_token', value: vetToken, url: WEB_URL }]);
