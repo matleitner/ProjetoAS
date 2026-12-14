@@ -34,7 +34,11 @@ export function useSessionRole() {
   return role;
 }
 
-/** Itens com `roles` só aparecem a esses perfis; sem sessão aparece tudo. */
+/**
+ * Itens com `roles` só aparecem a esses perfis.
+ * Sem sessão só aparecem itens marcados como `public: true`.
+ */
 export function visibleFor(items, role) {
-  return role ? items.filter((item) => !item.roles || item.roles.includes(role)) : items;
+  if (!role) return items.filter((item) => item.public);
+  return items.filter((item) => !item.roles || item.roles.includes(role));
 }
