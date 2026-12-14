@@ -141,10 +141,9 @@ export async function handleVeterinariosRoutes(req, res, url) {
       if (!existing || existing.veterinarioId !== auth.tutorId) {
         throw new NotFoundError('Disponibilidade não encontrada.');
       }
-      if (existing.ocupada) {
+      if (!(await deleteDisponibilidade(disponibilidadeId))) {
         throw new ConflictError('Não é possível remover uma disponibilidade com consulta marcada.');
       }
-      await deleteDisponibilidade(disponibilidadeId);
       res.writeHead(204, headers);
       res.end();
       return true;

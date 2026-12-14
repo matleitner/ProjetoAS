@@ -313,9 +313,12 @@ export async function findDisponibilidadeById(disponibilidadeId) {
 }
 
 export async function deleteDisponibilidade(disponibilidadeId) {
+  // Num só comando: uma marcação feita entretanto impede a remoção.
   const [result] = await getPool().execute(
-    'DELETE FROM disponibilidades WHERE id = ?',
-    [disponibilidadeId],
+    `DELETE FROM disponibilidades
+      WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM consultas WHERE disponibilidade_id = ?)`,
+    [disponibilidadeId, disponibilidadeId],
   );
   return result.affectedRows > 0;
 }
