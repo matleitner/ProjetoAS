@@ -195,13 +195,6 @@ export async function findVeterinarioById(veterinarioId) {
   return rows[0] ?? null;
 }
 
-export async function findAllVeterinarios() {
-  const [rows] = await getPool().execute(
-    'SELECT id, name, clinica_id FROM veterinarios ORDER BY name ASC',
-  );
-  return rows.map((r) => ({ id: r.id, name: r.name, clinicaId: r.clinica_id }));
-}
-
 export async function findAllClinicas() {
   const [rows] = await getPool().execute(
     `SELECT c.id, c.nome, c.cidade,

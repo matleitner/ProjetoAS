@@ -6,13 +6,11 @@ import { NotFoundError } from '../animais/service.js';
 import {
   deleteDisponibilidade,
   findAllClinicas,
-  findAllVeterinarios,
   findDisponibilidadeById,
   findDisponibilidadesByVeterinario,
   insertDisponibilidade,
 } from '../../persistence/mysql.js';
 
-const VETS_ROUTE = /^\/api\/v1\/veterinarios\/?$/;
 const CLINICAS_ROUTE = /^\/api\/v1\/clinicas\/?$/;
 const MY_DISP_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/?$/;
 const MY_DISP_ITEM_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/([^/]+)\/?$/;
@@ -36,12 +34,11 @@ function readJsonBody(req) {
 
 export async function handleVeterinariosRoutes(req, res, url) {
   const headers = corsHeaders(req);
-  const isList = VETS_ROUTE.test(url.pathname);
   const isClinicas = CLINICAS_ROUTE.test(url.pathname);
   const isMyDisp = MY_DISP_ROUTE.test(url.pathname);
   const dispItemMatch = MY_DISP_ITEM_ROUTE.exec(url.pathname);
 
-  if (!isList && !isClinicas && !isMyDisp && !dispItemMatch) return false;
+  if (!isClinicas && !isMyDisp && !dispItemMatch) return false;
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, headers);
@@ -67,17 +64,6 @@ export async function handleVeterinariosRoutes(req, res, url) {
       }
       const clinicas = await findAllClinicas();
       sendJson(res, 200, clinicas, headers);
-      return true;
-    }
-
-    // GET /api/v1/veterinarios - lista para seleção (qualquer utilizador autenticado)
-    if (isList) {
-      if (req.method !== 'GET') {
-        sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
-        return true;
-      }
-      const vets = await findAllVeterinarios();
-      sendJson(res, 200, vets, headers);
       return true;
     }
 
