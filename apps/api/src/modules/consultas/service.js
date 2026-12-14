@@ -6,11 +6,13 @@ import {
   findAvailableSlots,
   findBookedConsultas,
   findBookedSlotsForVeterinario,
+  findClinicaAssociadaAoAnimal,
   findConsultaById,
   findConsultaDocumentoByConsultaId,
   findConsultaDocumentoPdfByConsultaId,
   findTutorSeguroById,
   findVeterinarioById,
+  findVeterinariosByClinica,
   hasTutorAnimalAssociation,
   insertConsulta,
   insertPedidoValidacao,
@@ -78,8 +80,18 @@ export class ConflictError extends Error {
 }
 
 export async function listConsultas(tutorId, filters = {}) {
+  const effectiveFilters = { ...filters };
+  // UC-09.S5: quando o animal tem clínica associada, mostrar slots dos médicos dessa clínica.
+  // Só o dono do animal: os horários filtrados revelam a clínica dele.
+  if (filters.animalId && await hasTutorAnimalAssociation(tutorId, filters.animalId)) {
+    const clinica = await findClinicaAssociadaAoAnimal(filters.animalId);
+    if (clinica) {
+      effectiveFilters.clinicaId = clinica.id;
+      delete effectiveFilters.veterinarioId;
+    }
+  }
   const [slots, booked] = await Promise.all([
-    findAvailableSlots(filters).then(withoutOverlappingSlots),
+    findAvailableSlots(effectiveFilters).then(withoutOverlappingSlots),
     findBookedConsultas(tutorId, filters),
   ]);
 
@@ -107,8 +119,17 @@ export async function createConsulta(tutorId, body) {
   }
 
   const veterinario = await findVeterinarioById(veterinarioId);
-  if (!veterinario) {
+  if (!veterinario?.ativo) {
     throw new NotFoundError('Serviço veterinário não encontrado.');
+  }
+
+  // UC-09.S5: se o animal tem clínica associada, o médico tem de pertencer a essa clínica.
+  const clinica = await findClinicaAssociadaAoAnimal(animalId);
+  if (clinica) {
+    const vets = await findVeterinariosByClinica(clinica.id);
+    if (!vets.some((v) => v.id === veterinarioId)) {
+      throw new ValidationError('O veterinário selecionado não pertence à clínica associada ao animal.');
+    }
   }
 
   await assertNoScheduleConflict(veterinarioId, dataHora);

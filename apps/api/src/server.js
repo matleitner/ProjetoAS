@@ -9,6 +9,7 @@ import { handlePassaporteClinicoRoutes } from './modules/passaporte-clinico/rout
 import { handleBoletimRoutes } from './modules/boletim-internamento/routes.js';
 import { handleAgendaRoutes } from './modules/agenda/routes.js';
 import { handleSeguroRoutes } from './modules/seguro/routes.js';
+import { handleVeterinariosRoutes } from './modules/veterinarios/routes.js';
 import { handleAuthRoutes } from './modules/auth/routes.js';
 import { handleTutoresRoutes } from './modules/tutores/routes.js';
 import { handleAdminVeterinariosRoutes } from './modules/admin-veterinarios/routes.js';
@@ -26,7 +27,8 @@ const server = http.createServer(async (req, res) => {
       || await handleMonitorizacaoRoutes(req, res, url)
       || await handleBoletimRoutes(req, res, url)
       || await handleInternamentoRoutes(req, res, url)
-      || await handleAgendaRoutes(req, res, url);
+      || await handleAgendaRoutes(req, res, url)
+      || await handleVeterinariosRoutes(req, res, url);
 
     if (!handled) {
       sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, corsHeaders(req));
