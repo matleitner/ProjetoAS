@@ -175,6 +175,12 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
       headers: ana, data: { animalId: ANIMAL_ID, veterinarioId: DR_PEDRO_ID, dataHora: NOVO_SLOT_PEDRO },
     });
     expect(marcar.status()).toBe(400);
+
+    // Outro tutor não descobre a clínica da Luna pelos horários.
+    const alheios = await (await request.get(`${API_URL}/api/v1/consultas?animalId=${ANIMAL_ID}`, {
+      headers: { Authorization: `Bearer ${makeToken(OTHER_TUTOR_ID)}` },
+    })).json();
+    expect(alheios.some((s) => s.clinicaId === CLINICA_PORTO_ID)).toBe(true);
   });
 
   test('CT-09.S5.4 Médico gere disponibilidades na UI', async ({ page }) => {
