@@ -136,7 +136,12 @@ function AnimalForm({ mode, initial, onCancel, onSaved, submitLabel }) {
   );
 }
 
-export default function AnimaisPage({ role = null, animais = [], animal, history, clinica = null, clinicas = [], error, empty }) {
+// A key recria a página ao mudar de animal, para o estado (clínica, edição) não passar de um para o outro.
+export default function Page(props) {
+  return <AnimaisPage key={props.animal?.id} {...props} />;
+}
+
+function AnimaisPage({ role = null, animais = [], animal, history, clinica = null, clinicas = [], error, empty }) {
   const router = useRouter();
   const isVet = role === 'VETERINARIO';
   const isTutor = role === 'TUTOR';
