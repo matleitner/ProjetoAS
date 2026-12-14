@@ -2277,6 +2277,10 @@ paths:
           format: email
         ativo:
           type: boolean
+        clinicaId:
+          type: string
+          format: uuid
+          nullable: true
 
     VeterinarioCreateRequest:
       type: object
@@ -2294,6 +2298,9 @@ paths:
           type: string
           format: password
           minLength: 8
+        clinicaId:
+          type: string
+          format: uuid
 
     VeterinarioUpdateRequest:
       type: object
@@ -2310,6 +2317,9 @@ paths:
           minLength: 8
         ativo:
           type: boolean
+        clinicaId:
+          type: string
+          format: uuid
 
     AnimalSummary:
       type: object

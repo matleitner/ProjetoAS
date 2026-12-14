@@ -1029,7 +1029,7 @@ export async function findVeterinarioByEmail(email) {
 
 export async function listVeterinariosAdmin() {
   const [rows] = await getPool().execute(
-    `SELECT id, name, email, ativo
+    `SELECT id, name, email, ativo, clinica_id
        FROM veterinarios
       ORDER BY name ASC, email ASC`,
   );
@@ -1038,36 +1038,38 @@ export async function listVeterinariosAdmin() {
     name: r.name,
     email: r.email,
     ativo: Boolean(r.ativo),
+    clinicaId: r.clinica_id,
   }));
 }
 
 export async function findVeterinarioAdminById(veterinarioId) {
   const [rows] = await getPool().execute(
-    'SELECT id, name, email, ativo FROM veterinarios WHERE id = ? LIMIT 1',
+    'SELECT id, name, email, ativo, clinica_id FROM veterinarios WHERE id = ? LIMIT 1',
     [veterinarioId],
   );
   const r = rows[0];
   if (!r) return null;
-  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo) };
+  return { id: r.id, name: r.name, email: r.email, ativo: Boolean(r.ativo), clinicaId: r.clinica_id };
 }
 
-export async function createVeterinario({ name, email, passwordHash }) {
+export async function createVeterinario({ name, email, passwordHash, clinicaId = null }) {
   const id = randomUUID();
   await getPool().execute(
-    `INSERT INTO veterinarios (id, name, email, password_hash, ativo)
-     VALUES (?, ?, ?, ?, 1)`,
-    [id, name, email, passwordHash],
+    `INSERT INTO veterinarios (id, name, email, password_hash, clinica_id, ativo)
+     VALUES (?, ?, ?, ?, ?, 1)`,
+    [id, name, email, passwordHash, clinicaId],
   );
-  return { id, name, email, ativo: true };
+  return { id, name, email, ativo: true, clinicaId };
 }
 
-export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo }) {
+export async function updateVeterinarioAdmin(veterinarioId, { name, email, passwordHash, ativo, clinicaId }) {
   const fields = [];
   const params = [];
   if (name !== undefined) { fields.push('name = ?'); params.push(name); }
   if (email !== undefined) { fields.push('email = ?'); params.push(email); }
   if (passwordHash !== undefined) { fields.push('password_hash = ?'); params.push(passwordHash); }
   if (ativo !== undefined) { fields.push('ativo = ?'); params.push(ativo ? 1 : 0); }
+  if (clinicaId !== undefined) { fields.push('clinica_id = ?'); params.push(clinicaId); }
   if (fields.length === 0) return findVeterinarioAdminById(veterinarioId);
   params.push(veterinarioId);
   await getPool().execute(

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   ANIMAL_ID, API_URL, OTHER_TUTOR_ID, TUTOR_ID, VETERINARIO_ID, WEB_URL,
-  makeToken, makeVetToken,
+  makeAdminToken, makeToken, makeVetToken,
 } from './fixtures.js';
 
 const MILO_ID = '22222222-2222-4222-8222-222222222222';
@@ -123,6 +123,20 @@ test.describe('UC-09.S5 - Clínica associada ao animal e gestão de disponibilid
     } else {
       expect(first.status()).toBe(409);
     }
+  });
+
+  test('CT-09.S5.5 Admin cria veterinário com clínica', async ({ request }) => {
+    const headers = { Authorization: `Bearer ${makeAdminToken()}` };
+    const vet = { name: 'Dr. Clínica', email: 'clinica.vet@miau.pt', password: 'VetNova123!' };
+    const invalida = await request.post(`${API_URL}/api/v1/admin/veterinarios`, {
+      headers, data: { ...vet, clinicaId: ANIMAL_ID },
+    });
+    expect(invalida.status()).toBe(400);
+    const criado = await request.post(`${API_URL}/api/v1/admin/veterinarios`, {
+      headers, data: { ...vet, clinicaId: CLINICA_PORTO_ID },
+    });
+    expect(criado.status()).toBe(201);
+    expect((await criado.json()).clinicaId).toBe(CLINICA_PORTO_ID);
   });
 
   test('CT-09.S5.4 Médico gere disponibilidades na UI', async ({ page }) => {

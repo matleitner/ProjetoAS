@@ -1,6 +1,7 @@
 import { hashPassword } from '../../auth/password.js';
 import {
   createVeterinario,
+  findClinicaById,
   findVeterinarioAdminById,
   listVeterinariosAdmin,
   updateVeterinarioAdmin,
@@ -55,6 +56,13 @@ function validatePassword(password) {
   return v;
 }
 
+async function validateClinicaId(clinicaId) {
+  if (typeof clinicaId !== 'string' || !(await findClinicaById(clinicaId))) {
+    throw new ValidationError('A clínica indicada não existe.');
+  }
+  return clinicaId;
+}
+
 function isDuplicateEmailError(error) {
   return error && (error.code === 'ER_DUP_ENTRY' || error.errno === 1062);
 }
@@ -67,8 +75,9 @@ export async function createVeterinarioAccount(input) {
   const name = validateName(input?.name);
   const email = validateEmail(input?.email);
   const password = validatePassword(input?.password);
+  const clinicaId = input?.clinicaId === undefined ? null : await validateClinicaId(input.clinicaId);
   try {
-    return await createVeterinario({ name, email, passwordHash: hashPassword(password) });
+    return await createVeterinario({ name, email, passwordHash: hashPassword(password), clinicaId });
   } catch (error) {
     if (isDuplicateEmailError(error)) throw new ConflictError('Já existe um veterinário com esse email.');
     throw error;
@@ -87,6 +96,8 @@ export async function updateVeterinarioAccount(veterinarioId, input) {
     if (typeof input.ativo !== 'boolean') throw new ValidationError('O campo ativo deve ser booleano.');
     patch.ativo = input.ativo;
   }
+
+  if (input?.clinicaId !== undefined) patch.clinicaId = await validateClinicaId(input.clinicaId);
 
   if (Object.keys(patch).length === 0) {
     throw new ValidationError('Indique pelo menos um campo para atualizar.');
