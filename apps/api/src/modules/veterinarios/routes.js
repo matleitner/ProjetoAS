@@ -1,5 +1,5 @@
 import { AuthError, verifyBearerToken } from '../../auth/jwt.js';
-import { sendError } from '../../http.js';
+import { sendError, sendJson } from '../../http.js';
 import { corsHeaders } from '../animais/routes.js';
 import { ConflictError, ValidationError } from '../consultas/service.js';
 import { NotFoundError } from '../animais/service.js';
@@ -32,11 +32,6 @@ function readJsonBody(req) {
     });
     req.on('error', reject);
   });
-}
-
-function sendJson(res, status, payload, headers) {
-  res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(payload));
 }
 
 export async function handleVeterinariosRoutes(req, res, url) {
