@@ -36,6 +36,12 @@ npm run db:local
 # Aplicação (2 terminais)
 npm run dev:api               # http://127.0.0.1:4000 (API /api/v1)
 npm run dev:web               # http://127.0.0.1:3000 (Web)
+
+# Em alternativa ao dev:api, com o simulador IoT em tempo real (RNF-02):
+# uma leitura nova a cada 5 s por animal internado; os alertas são gerados
+# quando a leitura chega e enviados ao serviço de notificações (simulado).
+# Não usar ao correr os testes E2E, que contam com a telemetria fixa do seed.
+npm run dev:api:iot
 ```
 
 ## HTTPS (TLS 1.3, RNF-01)
