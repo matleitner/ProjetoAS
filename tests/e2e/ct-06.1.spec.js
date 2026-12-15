@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test';
 import { ANIMAL_ID, API_URL, WEB_URL, makeToken, makeVetToken } from './fixtures.js';
 
 test('CT-06.1 Registo bem-sucedido de entrada no passaporte clínico', async ({ page, request }) => {
-  // Given: médico veterinário autenticado e animal existente com permissão
+  // Given: a Dra. Marta já teve uma consulta concluída com a Luna (seed), por isso pode escrever (CR-01)
   const token = makeVetToken();
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const lista = await (await request.get(`${API_URL}/api/v1/animais`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  expect(lista.find((animal) => animal.id === ANIMAL_ID)).toMatchObject({ podeRegistarPassaporte: true });
   const entry = {
     type: 'vaccine',
     date: '2026-12-08T10:00:00Z',

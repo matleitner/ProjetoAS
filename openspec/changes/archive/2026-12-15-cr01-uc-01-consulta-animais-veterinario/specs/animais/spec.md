@@ -1,4 +1,4 @@
-## Narrative (UC-01 Consultar dados dos animais — revisto pelo CR-02)
+## Narrative (UC-01 Consultar dados dos animais — revisto pelo CR-01)
 
 - **Atores:** Tutor autenticado (principal); Médico veterinário autenticado (novo).
 - **Objetivo:** Consultar de forma centralizada o perfil, os dados de identificação e o histórico clínico de um animal.
@@ -36,5 +36,5 @@ O sistema SHALL impedir que um tutor autenticado aceda aos dados de animais que 
 O sistema SHALL permitir que um médico veterinário autenticado consulte, apenas em leitura, o perfil, os dados de identificação e o histórico clínico de qualquer animal registado, e SHALL indicar, para cada animal da lista, o tutor associado e se o veterinário pode acrescentar entradas ao passaporte clínico desse animal (BR-01, RNF-01). Um utilizador sem papel de tutor nem de médico veterinário SHALL ver apenas os animais associados à sua conta.
 
 #### Scenario: CT-01.3 Consulta de animal pelo médico veterinário
-- **WHEN** um médico veterinário autenticado escolhe na lista um animal com o qual não tem qualquer associação nem consulta
+- **WHEN** um médico veterinário autenticado escolhe na lista um animal com o qual não tem nenhuma consulta concluída
 - **THEN** o sistema apresenta o perfil, os dados de identificação e o histórico clínico do animal, identifica o respetivo tutor e indica que o veterinário não pode acrescentar entradas ao passaporte clínico desse animal (RNF-01)
