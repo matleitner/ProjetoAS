@@ -1,19 +1,14 @@
 import { useState } from 'react';
 import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../../lib/animais';
+import { requireAuthSSR } from '../../lib/guard';
 
 const INITIAL_FORM = { name: '', email: '', password: '', clinicaId: '' };
 
 export async function getServerSideProps(context) {
+  const denied = requireAuthSSR(context.req, ['ADMIN']);
+  if (denied) return denied;
   const token = readCookie(context.req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { token: '', role: null, veterinarios: [], error: 'Sem sessão. Faz login como administrador.' } };
-  }
-
   const viewer = decodeViewer(token);
-  if (viewer?.role !== 'ADMIN') {
-    return { props: { token, role: viewer?.role ?? null, veterinarios: [], error: 'Acesso reservado a administradores.' } };
-  }
-
   try {
     const [veterinarios, clinicas] = await Promise.all([
       fetchApi('/api/v1/admin/veterinarios', token),
@@ -21,6 +16,7 @@ export async function getServerSideProps(context) {
     ]);
     return { props: { token, role: viewer.role, veterinarios, clinicas, error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { token, role: viewer.role, veterinarios: [], error: error.message } };
   }
 }

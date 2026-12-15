@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import { API_BASE_URL, decodeViewer, fetchAnimais, pickAnimal, readCookie } from '../lib/animais.js';
+import { API_BASE_URL, fetchAnimais, pickAnimal, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { diaLisboa, formatData } from '../lib/datas.js';
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['VETERINARIO']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { error: 'Sessão não autenticada: é necessário iniciar sessão como veterinário.' } };
-  }
-  if (decodeViewer(token).role !== 'VETERINARIO') {
-    return { props: { error: 'O boletim diário é enviado pela equipa veterinária.' } };
-  }
-
   try {
     // Só os animais associados ao veterinário podem receber boletim.
     const animais = (await fetchAnimais(token)).filter((animal) => animal.associado);
@@ -20,6 +16,7 @@ export async function getServerSideProps({ req, query }) {
     }
     return { props: { token, animais, animalId: animal.id, hoje: diaLisboa(new Date()), error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { error: error.message } };
   }
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { API_BASE_URL, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora } from '../lib/datas.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -10,16 +11,16 @@ async function safeJson(res) {
 }
 
 export async function getServerSideProps({ req }) {
+  const denied = requireAuthSSR(req, ['SEGURADORA']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { initial: null, error: 'Sessão não autenticada: é necessário iniciar sessão como seguradora.' } };
-  }
 
   let pedidos = [];
   let error = null;
   try {
     pedidos = await fetchApi('/api/v1/seguradoras/me/pedidos-validacao', token);
   } catch (e) {
+    if (e.status === 401 || e.status === 403) return { notFound: true };
     error = e.message;
   }
   return { props: { initial: pedidos || [], error: error || null } };
@@ -141,9 +142,9 @@ export default function SeguradoraPage({ initial = [], error }) {
             <tbody>
               {pedidos.map((p) => (
                 <tr key={p.pedidoId}>
-                  <td>{p.consultaId}</td>
-                  <td>{p.animalId}</td>
-                  <td>{p.tutorId}</td>
+                  <td title={p.consultaId}>{p.consultaId.slice(0, 8)}…</td>
+                  <td>{p.animalNome || p.animalId}</td>
+                  <td>{p.tutorNome || p.tutorId}</td>
                   <td>{p.numeroApolice}</td>
                   <td>
                     <span style={{ textTransform: 'lowercase' }}>{p.estado}</span>

@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { API_BASE_URL, TIPOS_REGISTO as TIPOS, decodeViewer, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatData, formatDataHora, inputLocalParaIso, paraInputLocal } from '../lib/datas.js';
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['TUTOR', 'VETERINARIO']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { error: 'Sessão não autenticada: é necessário iniciar sessão (token JWT).' } };
-  }
-
   const { role } = decodeViewer(token);
   const requestedId = typeof query.animalId === 'string' ? query.animalId : null;
 
@@ -38,8 +37,8 @@ export async function getServerSideProps({ req, query }) {
       },
     };
   } catch (error) {
-    const message = error.status === 403 ? `Acesso negado: ${error.message}` : error.message;
-    return { props: { error: message } };
+    if (error.status === 401 || error.status === 403) return { notFound: true };
+    return { props: { error: error.message } };
   }
 }
 

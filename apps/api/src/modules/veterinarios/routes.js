@@ -6,12 +6,16 @@ import { NotFoundError } from '../animais/service.js';
 import {
   deleteDisponibilidade,
   findAllClinicas,
+  findClinicaById,
   findDisponibilidadeById,
   findDisponibilidadesByVeterinario,
+  insertClinica,
   insertDisponibilidade,
+  updateClinica,
 } from '../../persistence/mysql.js';
 
 const CLINICAS_ROUTE = /^\/api\/v1\/clinicas\/?$/;
+const CLINICA_ITEM_ROUTE = /^\/api\/v1\/clinicas\/([^/]+)\/?$/;
 const MY_DISP_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/?$/;
 const MY_DISP_ITEM_ROUTE = /^\/api\/v1\/veterinarios\/me\/disponibilidades\/([^/]+)\/?$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -32,13 +36,25 @@ function readJsonBody(req) {
   });
 }
 
+function validateClinicaBody(body) {
+  const nome = typeof body?.nome === 'string' ? body.nome.trim() : '';
+  if (!nome) throw new ValidationError('O nome da clínica é obrigatório.');
+  const pick = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const email = pick(body?.email);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ValidationError('O email da clínica é inválido.');
+  }
+  return { nome, morada: pick(body?.morada), cidade: pick(body?.cidade), telefone: pick(body?.telefone), email };
+}
+
 export async function handleVeterinariosRoutes(req, res, url) {
   const headers = corsHeaders(req);
   const isClinicas = CLINICAS_ROUTE.test(url.pathname);
+  const clinicaItemMatch = CLINICA_ITEM_ROUTE.exec(url.pathname);
   const isMyDisp = MY_DISP_ROUTE.test(url.pathname);
   const dispItemMatch = MY_DISP_ITEM_ROUTE.exec(url.pathname);
 
-  if (!isClinicas && !isMyDisp && !dispItemMatch) return false;
+  if (!isClinicas && !clinicaItemMatch && !isMyDisp && !dispItemMatch) return false;
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, headers);
@@ -56,14 +72,52 @@ export async function handleVeterinariosRoutes(req, res, url) {
   }
 
   try {
-    // GET /api/v1/clinicas - lista de estabelecimentos/clínicas para seleção
+    // /api/v1/clinicas - lista (qualquer autenticado) / criação (ADMIN)
     if (isClinicas) {
-      if (req.method !== 'GET') {
-        sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
+      if (req.method === 'GET') {
+        const clinicas = await findAllClinicas();
+        sendJson(res, 200, clinicas, headers);
         return true;
       }
-      const clinicas = await findAllClinicas();
-      sendJson(res, 200, clinicas, headers);
+      if (req.method === 'POST') {
+        if (auth.role !== 'ADMIN') {
+          sendError(res, 403, 'Forbidden', 'Apenas administradores podem criar clínicas.', undefined, headers);
+          return true;
+        }
+        const body = await readJsonBody(req);
+        const created = await insertClinica(validateClinicaBody(body));
+        sendJson(res, 201, created, headers);
+        return true;
+      }
+      sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
+      return true;
+    }
+
+    if (clinicaItemMatch) {
+      const clinicaId = decodeURIComponent(clinicaItemMatch[1]);
+      if (!UUID_PATTERN.test(clinicaId)) {
+        sendError(res, 404, 'Not Found', 'Clínica não encontrada.', undefined, headers);
+        return true;
+      }
+      if (req.method === 'GET') {
+        const clinica = await findClinicaById(clinicaId);
+        if (!clinica) { sendError(res, 404, 'Not Found', 'Clínica não encontrada.', undefined, headers); return true; }
+        sendJson(res, 200, clinica, headers);
+        return true;
+      }
+      if (req.method === 'PATCH') {
+        if (auth.role !== 'ADMIN') {
+          sendError(res, 403, 'Forbidden', 'Apenas administradores podem atualizar clínicas.', undefined, headers);
+          return true;
+        }
+        const existing = await findClinicaById(clinicaId);
+        if (!existing) { sendError(res, 404, 'Not Found', 'Clínica não encontrada.', undefined, headers); return true; }
+        const body = await readJsonBody(req);
+        const updated = await updateClinica(clinicaId, validateClinicaBody(body));
+        sendJson(res, 200, updated, headers);
+        return true;
+      }
+      sendError(res, 404, 'Not Found', 'Endpoint não encontrado.', undefined, headers);
       return true;
     }
 

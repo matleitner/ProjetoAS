@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { diaLisboa, formatData, formatHora } from '../lib/datas.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -16,6 +17,9 @@ function shiftMonth(year, month, delta) {
 }
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['VETERINARIO']);
+  if (denied) return denied;
+  const token = readCookie(req.headers.cookie, 'miau_token');
   const hoje = diaLisboa(new Date());
   const [anoHoje, mesHoje] = hoje.split('-').map(Number);
   const match = typeof query.mes === 'string' ? MES_PATTERN.exec(query.mes) : null;
@@ -23,14 +27,6 @@ export async function getServerSideProps({ req, query }) {
   const year = valido ? Number(match[1]) : anoHoje;
   const month = valido ? Number(match[2]) : mesHoje;
   const base = { year, month, hoje };
-
-  const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { ...base, token: null, consultas: [], error: 'Sessão não autenticada: é necessário iniciar sessão como veterinário.' } };
-  }
-  if (decodeViewer(token).role !== 'VETERINARIO') {
-    return { props: { ...base, token: null, consultas: [], error: 'A agenda de consultas está disponível apenas para médicos veterinários.' } };
-  }
 
   const de = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
   const ate = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
@@ -40,6 +36,7 @@ export async function getServerSideProps({ req, query }) {
     const consultas = todas.filter((c) => diaLisboa(c.dataHora).startsWith(prefixo));
     return { props: { ...base, token, consultas, error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { ...base, token, consultas: [], error: error.message } };
   }
 }

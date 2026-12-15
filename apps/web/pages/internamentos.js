@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { fetchAnimais, fetchApi, pickAnimal, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora } from '../lib/datas.js';
 
 const ESTADOS = {
@@ -8,13 +9,11 @@ const ESTADOS = {
 };
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['TUTOR']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
   const requestedId = typeof query.animalId === 'string' ? query.animalId : null;
   const vazio = { animais: [], animalId: null, internamento: null, naoInternado: false };
-
-  if (!token) {
-    return { props: { ...vazio, error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
-  }
 
   let animais = [];
   let animalId = null;
@@ -32,6 +31,7 @@ export async function getServerSideProps({ req, query }) {
     if (error.status === 404 && animalId) {
       return { props: { animais, animalId, internamento: null, naoInternado: true, error: null } };
     }
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { ...vazio, animais, animalId, error: error.message } };
   }
 }

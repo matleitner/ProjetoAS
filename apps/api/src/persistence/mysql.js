@@ -195,27 +195,55 @@ export async function findVeterinarioById(veterinarioId) {
   return rows[0] ?? null;
 }
 
+function toClinica(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    nome: row.nome,
+    morada: row.morada ?? null,
+    cidade: row.cidade ?? null,
+    telefone: row.telefone ?? null,
+    email: row.email ?? null,
+    totalVeterinarios: row.totalVeterinarios === undefined ? undefined : Number(row.totalVeterinarios),
+  };
+}
+
 export async function findAllClinicas() {
   const [rows] = await getPool().execute(
-    `SELECT c.id, c.nome, c.cidade,
+    `SELECT c.id, c.nome, c.morada, c.cidade, c.telefone, c.email,
             (SELECT COUNT(*) FROM veterinarios v WHERE v.clinica_id = c.id) AS totalVeterinarios
        FROM clinicas c
       ORDER BY c.nome ASC`,
   );
-  return rows.map((r) => ({
-    id: r.id,
-    nome: r.nome,
-    cidade: r.cidade,
-    totalVeterinarios: Number(r.totalVeterinarios),
-  }));
+  return rows.map((r) => toClinica(r));
 }
 
 export async function findClinicaById(clinicaId) {
   const [rows] = await getPool().execute(
-    'SELECT id, nome, cidade FROM clinicas WHERE id = ? LIMIT 1',
+    'SELECT id, nome, morada, cidade, telefone, email FROM clinicas WHERE id = ? LIMIT 1',
     [clinicaId],
   );
-  return rows[0] ?? null;
+  return toClinica(rows[0]);
+}
+
+export async function insertClinica({ nome, morada, cidade, telefone, email }) {
+  const id = randomUUID();
+  await getPool().execute(
+    `INSERT INTO clinicas (id, nome, morada, cidade, telefone, email)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, nome, morada ?? null, cidade ?? null, telefone ?? null, email ?? null],
+  );
+  return findClinicaById(id);
+}
+
+export async function updateClinica(clinicaId, { nome, morada, cidade, telefone, email }) {
+  await getPool().execute(
+    `UPDATE clinicas
+        SET nome = ?, morada = ?, cidade = ?, telefone = ?, email = ?
+      WHERE id = ?`,
+    [nome, morada ?? null, cidade ?? null, telefone ?? null, email ?? null, clinicaId],
+  );
+  return findClinicaById(clinicaId);
 }
 
 export async function findClinicaAssociadaAoAnimal(animalId) {
@@ -888,9 +916,13 @@ export async function findPedidosValidacaoBySeguradora(seguradoraId) {
             DATE_FORMAT(p.decidido_em, '%Y-%m-%dT%H:%i:%sZ') AS decidido_em,
             p.submetido_por,
             DATE_FORMAT(p.criado_em, '%Y-%m-%dT%H:%i:%sZ') AS criado_em,
-            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa
+            s.id AS seguradora_id, s.nome AS seguradora_nome, s.ativa AS seguradora_ativa,
+            a.name AS animal_name,
+            t.name AS tutor_name
        FROM pedidos_validacao_consulta p
        JOIN seguradoras_parceiras s ON s.id = p.seguradora_parceira_id
+       JOIN animals a ON a.id = p.animal_id
+       JOIN tutors t ON t.id = p.tutor_id
       WHERE p.seguradora_parceira_id = ?
       ORDER BY p.criado_em DESC`,
     [seguradoraId]
@@ -900,6 +932,8 @@ export async function findPedidosValidacaoBySeguradora(seguradoraId) {
     consultaId: r.consulta_id,
     tutorId: r.tutor_id,
     animalId: r.animal_id,
+    animalNome: r.animal_name,
+    tutorNome: r.tutor_name,
     estado: r.estado,
     seguradora: { id: r.seguradora_id, nome: r.seguradora_nome, ativa: Boolean(r.seguradora_ativa) },
     numeroApolice: r.numero_apolice,
