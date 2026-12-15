@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { requireAuthSSR } from '../lib/guard.js';
-import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { formatDataHora } from '../lib/datas.js';
 import GraficoTelemetria from '../components/GraficoTelemetria.js';
 
