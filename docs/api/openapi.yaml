@@ -17,6 +17,7 @@ info:
     UC-03.S1 - Consultar a telemetria e os parâmetros vitais do animal (CT-03.1, BR-03, RNF-02);
     UC-03.S2 - Consultar o estado de anomalia e os alertas ativos do animal (CT-03.2, BR-03, BR-04, RNF-02);
     UC-04.S1 - Consultar o estado e a evolução do internamento do animal (CT-04.1, BR-01, BR-03, RNF-01);
+    UC-07.S3 - Consultar os boletins diários de internamento pelo tutor (CT-07.3, BR-01, BR-03, RNF-01);
     UC-05 - Perfil de seguro e validação de consultas junto da seguradora (CT-05.1 a CT-05.8);
     UC-09.S4 - Inbox da seguradora: pedidos de validação, dossiê, PDF e decisão (CT-09.1 a CT-09.6);
     UC-09.S5 - Associar clínica/estabelecimento ao animal e gerir disponibilidades (BR-01, BR-02).
@@ -1061,7 +1062,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsultaConclusaoResponse'
         '400':
-          description: Pedido inválido (ex.: observações em falta).
+          description: 'Pedido inválido (ex.: observações em falta).'
           content:
             application/json:
               schema:
@@ -1440,6 +1441,57 @@ paths:
                 $ref: '#/components/schemas/Error'
 
   /api/v1/animais/{id}/internamento/boletins:
+    get:
+      tags:
+        - internamento
+      summary: Consultar os boletins diários do animal (tutor)
+      description: >-
+        Lista os boletins diários registados para um animal associado ao tutor
+        autenticado, do mais recente para o mais antigo, com a data, o estado de
+        envio e o resumo (estado do internamento, parâmetros do dia com timestamp
+        e notas do veterinário, quando existirem) (UC-07.S3, CT-07.3, BR-01, BR-03).
+      operationId: listarBoletinsDiarios
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador do animal.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de boletins (vazia se ainda não houver nenhum).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoletimLista'
+        '401':
+          description: Não autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sem permissão (não é tutor associado ao animal).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Animal não encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erro interno do servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       tags:
         - internamento
@@ -2111,6 +2163,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+components:
   securitySchemes:
     bearerAuth:
       type: http
@@ -2739,6 +2793,20 @@ paths:
         resumo:
           type: object
           additionalProperties: true
+    BoletimLista:
+      type: object
+      required:
+        - animalId
+        - boletins
+      properties:
+        animalId:
+          type: string
+          format: uuid
+        boletins:
+          type: array
+          description: Ordenados por dataBoletim descendente (empate pelo registo mais recente).
+          items:
+            $ref: '#/components/schemas/BoletimResponse'
     LimiteParametro:
       type: object
       required:
