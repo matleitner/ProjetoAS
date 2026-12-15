@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev:api": "node apps/api/src/server.js",
+    "dev:api:iot": "IOT_SIMULADOR_INTERVALO_MS=5000 node apps/api/src/server.js",
     "dev:web": "next dev apps/web -p 3000",
     "build:web": "next build apps/web",
     "lint": "eslint .",
@@ -19,6 +20,7 @@
     "db:reset": "node apps/api/scripts/reset-db.js",
     "test:e2e": "playwright test",
     "test:e2e:ct-01.1": "playwright test tests/e2e/ct-01.1.spec.js",
+    "test:e2e:ct-07.3": "playwright test tests/e2e/ct-07.3.spec.js",
     "test:e2e:ct-09": "playwright test tests/e2e/ct-09.seguradora.spec.js"
   },
   "dependencies": {

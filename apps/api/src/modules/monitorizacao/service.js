@@ -5,18 +5,12 @@ import {
   findInternamentoByAnimal,
   findLimitesAlerta,
   hasVeterinarioAnimalAssociation,
-  insertAlerta,
   replaceLimitesAlerta,
 } from '../../persistence/mysql.js';
 import { ForbiddenError, NotFoundError } from '../animais/service.js';
-import { detetarAnomalias } from './anomalias.js';
+import { DEFAULT_LIMITES } from './anomalias.js';
 
 const PARAMETROS_VALIDOS = new Set(['TEMPERATURE', 'HEART_RATE', 'RESPIRATORY_RATE']);
-const DEFAULT_LIMITES = [
-  { parameter: 'TEMPERATURE', min: 35.0, max: 39.0, unit: 'C' },
-  { parameter: 'HEART_RATE', min: 60, max: 160, unit: 'bpm' },
-  { parameter: 'RESPIRATORY_RATE', min: 10, max: 40, unit: 'rpm' },
-];
 const RANGES_FISIOLOGICOS = {
   TEMPERATURE: { min: 30, max: 45 },
   HEART_RATE: { min: 20, max: 250 },
@@ -53,14 +47,7 @@ export async function getTelemetriaSerie({ role, veterinarioId, animalId, janela
 export async function getAlertasSerie({ role, veterinarioId, animalId }) {
   await assertVeterinarioPodeAceder(role, veterinarioId, animalId);
 
-  const limites = await findLimitesAlerta(animalId);
-  const limitesEfetivos = limites.length > 0 ? limites : DEFAULT_LIMITES;
-
-  const leituras = await consultarLeiturasIot(animalId, { limite: 1000 });
-  for (const anomalia of detetarAnomalias(leituras, limitesEfetivos)) {
-    await insertAlerta({ animalId, ...anomalia });
-  }
-
+  // Só leitura: os alertas são gerados quando a leitura chega (processamento.js).
   const alertas = await findAlertasAtivos(animalId);
   return {
     animalId,
