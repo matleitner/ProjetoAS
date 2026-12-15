@@ -1,7 +1,7 @@
 import {
   findAnimalById,
   findVeterinarioById,
-  hasVeterinarioAnimalAssociation,
+  hasConsultaConcluida,
   insertClinicalRecord,
 } from '../../persistence/mysql.js';
 import { ForbiddenError, NotFoundError } from '../animais/service.js';
@@ -32,8 +32,9 @@ export async function createPassaporteEntry({ role, veterinarioId, animalId, pay
     throw new NotFoundError('Animal não encontrado.');
   }
 
-  if (!(await hasVeterinarioAnimalAssociation(veterinarioId, animalId))) {
-    throw new ForbiddenError('Sem permissão para atualizar o passaporte clínico deste animal.');
+  // CR-01 (BR-01): só escreve quem já teve uma consulta concluída com o animal.
+  if (!(await hasConsultaConcluida(veterinarioId, animalId))) {
+    throw new ForbiddenError('É necessária uma consulta anterior com este animal para registar entradas no passaporte clínico.');
   }
 
   const type = payload?.type;

@@ -78,13 +78,34 @@ export async function findAllAnimalsForVeterinario(veterinarioId) {
               SELECT 1 FROM animal_clinicas ac
               JOIN veterinarios v ON v.clinica_id = ac.clinica_id
               WHERE ac.animal_id = a.id AND v.id = ?
-            ) AS associado
+            ) AS associado,
+            EXISTS (
+              SELECT 1 FROM consultas c
+               WHERE c.animal_id = a.id AND c.veterinario_id = ? AND c.estado = 'CONCLUIDA'
+            ) AS podeRegistarPassaporte
        FROM animals a
       ORDER BY a.name`,
-    [veterinarioId],
+    [veterinarioId, veterinarioId],
   );
 
-  return rows.map((row) => ({ ...row, associado: Boolean(row.associado) }));
+  return rows.map((row) => ({
+    ...row,
+    associado: Boolean(row.associado),
+    podeRegistarPassaporte: Boolean(row.podeRegistarPassaporte),
+  }));
+}
+
+// CR-01: o veterinário "teve consulta" com o animal se tem com ele uma consulta concluída (UC-02.S3).
+export async function hasConsultaConcluida(veterinarioId, animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT 1
+       FROM consultas
+      WHERE veterinario_id = ? AND animal_id = ? AND estado = 'CONCLUIDA'
+      LIMIT 1`,
+    [veterinarioId, animalId],
+  );
+
+  return rows.length > 0;
 }
 
 export async function findConsultasForVeterinario(veterinarioId, { de, ate } = {}) {
@@ -601,6 +622,17 @@ export async function hasVeterinarioAnimalAssociation(veterinarioId, animalId) {
   return rows.length > 0;
 }
 
+// Animais internados com dispositivo IoT ativo: os que o simulador em tempo real alimenta.
+export async function findAnimaisMonitorizados() {
+  const [rows] = await getPool().execute(
+    `SELECT animal_id
+       FROM internamentos
+      WHERE estado = 'internado' AND dispositivo_iot_ativo = 1`,
+  );
+
+  return rows.map((row) => row.animal_id);
+}
+
 export async function countLeiturasTelemetria(animalId) {
   const [rows] = await getPool().execute(
     'SELECT COUNT(*) AS total FROM leituras_telemetria WHERE animal_id = ?',
@@ -654,8 +686,9 @@ export async function insertLeituraTelemetria({ animalId, recolhidaEm, temperatu
   );
 }
 
+// Devolve true se o alerta é novo (o mesmo evento não é registado duas vezes).
 export async function insertAlerta({ animalId, tipo, parametro, valor, limiar, detetadoEm }) {
-  await getPool().execute(
+  const [result] = await getPool().execute(
     `INSERT IGNORE INTO alertas
        (id, animal_id, tipo, parametro, valor, limiar, detetado_em, estado)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')`,
@@ -669,6 +702,7 @@ export async function insertAlerta({ animalId, tipo, parametro, valor, limiar, d
       detetadoEm.replace('T', ' ').replace('Z', ''),
     ],
   );
+  return result.affectedRows === 1;
 }
 
 export async function findAlertasAtivos(animalId) {
