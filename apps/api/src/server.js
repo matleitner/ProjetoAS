@@ -13,6 +13,7 @@ import { handleVeterinariosRoutes } from './modules/veterinarios/routes.js';
 import { handleAuthRoutes } from './modules/auth/routes.js';
 import { handleTutoresRoutes } from './modules/tutores/routes.js';
 import { handleAdminVeterinariosRoutes } from './modules/admin-veterinarios/routes.js';
+import { iniciarSimulacaoTempoReal } from './integrations/iot.js';
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -44,5 +45,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(config.apiPort, '127.0.0.1', () => {
-  console.log(`API MIAU (UC-01.S1) na porta ${config.apiPort}`);
+  console.log(`API MIAU na porta ${config.apiPort}`);
+  if (config.iotSimuladorIntervaloMs > 0) {
+    iniciarSimulacaoTempoReal(config.iotSimuladorIntervaloMs);
+    console.log(`Simulador IoT em tempo real: uma leitura a cada ${config.iotSimuladorIntervaloMs} ms por animal internado.`);
+  }
 });

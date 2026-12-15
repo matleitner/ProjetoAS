@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora } from '../lib/datas.js';
+import { FrescuraLeitura, useAtualizacaoPeriodica } from '../lib/tempoReal.js';
 import GraficoTelemetria from '../components/GraficoTelemetria.js';
 
-const FOTO_COR_POR_ESPECIE = { Canino: '#d9ecee', Felino: '#f2ead8' };
+// Intervalo entre atualizações automáticas da página (RNF-02).
+const ATUALIZACAO_MS = 5000;
 
 function readCookie(cookieHeader, name) {
   if (!cookieHeader) return null;
@@ -71,29 +73,26 @@ export async function getServerSideProps({ req, query }) {
   const payload = decodeJwtPayload(token);
   const viewer = payload ? { role: payload.role ?? null, sub: payload.sub ?? null } : null;
 
-  // Vista de demonstração para tutor (sem alterar lógica/backend): mostra dados fictícios.
+  // Tutor (UC-04): dados reais do internamento do seu animal, incluindo a telemetria
+  // mais recente. A série completa e os alertas são só da equipa veterinária (CT-03.1).
   if (viewer?.role === 'TUTOR') {
-    let animal = { nome: 'O seu animal', especie: 'Animal de estimação', fotoCor: '#dbeaf5' };
+    let animais = [];
+    let animalId = null;
     try {
-      const [primeiro] = await fetchAnimais(token);
-      if (primeiro) {
-        animal = {
-          nome: primeiro.name,
-          especie: primeiro.breed ? `${primeiro.species} (${primeiro.breed})` : primeiro.species,
-          fotoCor: FOTO_COR_POR_ESPECIE[primeiro.species] ?? '#dbeaf5',
-        };
+      animais = await fetchAnimais(token);
+      animalId = pickAnimal(animais, typeof query.animalId === 'string' ? query.animalId : null)?.id ?? null;
+      if (!animalId) {
+        return { props: { viewer, animais, animalId: null, internamento: null, error: 'Não existem animais associados a esta conta.' } };
       }
-    } catch {
-      // Mantém o placeholder genérico se a lista não estiver disponível.
+      const internamento = await fetchFromApi(`/api/v1/animais/${encodeURIComponent(animalId)}/internamento`, token);
+      return { props: { viewer, animais, animalId, internamento, error: null } };
+    } catch (error) {
+      // 404: o animal é do tutor, só não está internado — não é um erro.
+      if (error.status === 404 && animalId) {
+        return { props: { viewer, animais, animalId, internamento: null, error: null } };
+      }
+      return { props: { viewer, animais, animalId, internamento: null, error: error.message } };
     }
-    return {
-      props: {
-        serie: null,
-        alertas: null,
-        error: null,
-        viewer: { ...viewer, animal },
-      },
-    };
   }
 
   // Veterinário: só os animais a que está associado têm dados clínicos acessíveis.
@@ -165,90 +164,83 @@ function LimitesAlertaForm({ animalId }) {
   );
 }
 
-function TutorMonitorizacaoView({ animal }) {
-  // Dados fictícios para demonstração (frontend apenas).
-  const fake = {
-    estado: 'Estável',
-    temperatura: '38.4 °C',
-    freqCardiaca: '92 bpm',
-    freqRespiratoria: '24 rpm',
-    ultimaAtualizacao: 'há 2 minutos (exemplo)',
-    nota: 'O seu animal está a ser monitorizado pela equipa clínica. Estes valores são ilustrativos.',
-  };
+function SinalVital({ testId, label, valor, unidade }) {
+  return (
+    <div className="stat vital">
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" data-testid={testId}>{valor} <span className="vital-unit">{unidade}</span></div>
+    </div>
+  );
+}
+
+function TutorMonitorizacaoView({ animais, animalId, internamento, error }) {
+  const animal = animais.find((item) => item.id === animalId);
+  const leitura = internamento?.telemetriaMaisRecente ?? null;
 
   return (
     <main>
       <div className="page-intro">
-        <h1>MIAU — Monitorização clínica</h1>
-        <p>Vista de acompanhamento para tutor (dados de demonstração).</p>
+        <h1>MIAU — Monitorização</h1>
+        <p>Sinais vitais mais recentes do seu animal durante o internamento. A página atualiza-se sozinha.</p>
       </div>
 
-      <section className="card">
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 280px) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
-          <div
-            aria-label={`Placeholder de imagem de ${animal.nome}`}
-            style={{
-              minHeight: 220,
-              borderRadius: 14,
-              background: animal.fotoCor || '#d9ecee',
-              border: '2px dashed rgba(31,111,120,.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'column',
-              gap: 8,
-              padding: 20,
-              textAlign: 'center',
-              color: '#486581',
-              fontWeight: 700,
-            }}
-          >
-            <div style={{ fontSize: '2.2rem' }}>🐶</div>
-            <div>{animal.nome}</div>
-            <div style={{ fontSize: '.85rem', fontWeight: 400, color: '#5b6472' }}>Imagem do animal (placeholder)</div>
+      {animais.length > 1 && (
+        <form method="get" className="card">
+          <label htmlFor="animal">Animal</label>
+          <div className="inline-form">
+            <select id="animal" name="animalId" defaultValue={animalId ?? undefined}>
+              {animais.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+            <button type="submit">Ver monitorização</button>
           </div>
+        </form>
+      )}
 
-          <div>
-            <p><span className="badge">Tutor</span></p>
-            <h2 style={{ marginBottom: 4 }}>{animal.nome}</h2>
-            <p className="meta" style={{ marginBottom: 16 }}>{animal.especie}</p>
+      {error && <p role="alert">{error}</p>}
 
-            <div className="grid grid-2" style={{ gap: 12 }}>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Estado</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#027a48' }}>{fake.estado}</div>
+      {!error && !internamento && (
+        <section className="card empty-state" data-testid="sem-internamento">
+          <p>{animal ? `${animal.name} não está internado` : 'Este animal não está internado'}, por isso não há sinais vitais a acompanhar.</p>
+        </section>
+      )}
+
+      {internamento && (
+        <section className="card" data-testid="monitorizacao-tutor">
+          <h2 style={{ marginBottom: 4 }}>{animal?.name ?? 'O seu animal'}</h2>
+          <p className="meta">
+            Estado: <strong data-testid="estado-internamento">{internamento.estadoAtual}</strong>
+            {internamento.responsavel && <> · Equipa responsável: {internamento.responsavel}</>}
+          </p>
+
+          {leitura ? (
+            <>
+              <p className="meta" style={{ margin: '12px 0' }}>
+                Última leitura em{' '}
+                <time data-testid="tutor-recolhida-em" dateTime={leitura.recolhidaEm}>{formatDataHora(leitura.recolhidaEm)}</time>{' '}
+                <FrescuraLeitura recolhidaEm={leitura.recolhidaEm} />
+              </p>
+              <div className="stats vitals">
+                <SinalVital testId="tutor-temperatura" label="🌡 Temperatura" valor={leitura.temperatura} unidade="°C" />
+                <SinalVital testId="tutor-fc" label="❤ Frequência cardíaca" valor={leitura.frequenciaCardiaca} unidade="bpm" />
+                <SinalVital testId="tutor-fr" label="🫁 Frequência respiratória" valor={leitura.frequenciaRespiratoria} unidade="rpm" />
               </div>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Última atualização</div>
-                <div style={{ fontWeight: 600 }}>{fake.ultimaAtualizacao}</div>
-              </div>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Temperatura</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1f6f78' }}>{fake.temperatura}</div>
-              </div>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Frequência cardíaca</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1f6f78' }}>{fake.freqCardiaca}</div>
-              </div>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Frequência respiratória</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1f6f78' }}>{fake.freqRespiratoria}</div>
-              </div>
-              <div className="card" style={{ marginBottom: 0, padding: 16 }}>
-                <div className="meta">Nota</div>
-                <div className="meta">{fake.nota}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+            </>
+          ) : (
+            <p>Ainda não há leituras dos sensores.</p>
+          )}
+        </section>
+      )}
     </main>
   );
 }
 
-export default function MonitorizacaoPage({ serie, alertas, animais = [], animalId, error, viewer }) {
+export default function MonitorizacaoPage({ serie, alertas, animais = [], animalId, error, viewer, internamento }) {
+  useAtualizacaoPeriodica(ATUALIZACAO_MS);
+
   if (viewer?.role === 'TUTOR') {
-    return <TutorMonitorizacaoView animal={viewer.animal} />;
+    return <TutorMonitorizacaoView animais={animais} animalId={animalId} internamento={internamento} error={error} />;
   }
 
   if (error) {
@@ -302,7 +294,7 @@ export default function MonitorizacaoPage({ serie, alertas, animais = [], animal
         {latest ? (
           <dl>
             <dt>Recolhida em</dt>
-            <dd data-testid="timestamp-leitura"><time dateTime={latest.recolhidaEm}>{formatDataHora(latest.recolhidaEm)}</time></dd>
+            <dd data-testid="timestamp-leitura"><time dateTime={latest.recolhidaEm}>{formatDataHora(latest.recolhidaEm)}</time> <FrescuraLeitura recolhidaEm={latest.recolhidaEm} /></dd>
             <dt>Temperatura</dt>
             <dd data-testid="temperatura">{latest.temperatura} °C</dd>
             <dt>Frequência cardíaca</dt>

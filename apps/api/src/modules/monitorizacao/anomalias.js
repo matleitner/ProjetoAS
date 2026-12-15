@@ -1,5 +1,12 @@
 export const FEVER_LIMIT_C = 39.0;
 
+// Limites usados enquanto o veterinário não configura outros para o animal (UC-08).
+export const DEFAULT_LIMITES = [
+  { parameter: 'TEMPERATURE', min: 35.0, max: FEVER_LIMIT_C, unit: 'C' },
+  { parameter: 'HEART_RATE', min: 60, max: 160, unit: 'bpm' },
+  { parameter: 'RESPIRATORY_RATE', min: 10, max: 40, unit: 'rpm' },
+];
+
 function limitsByParameter(limites) {
   const map = new Map();
   for (const l of limites ?? []) {
