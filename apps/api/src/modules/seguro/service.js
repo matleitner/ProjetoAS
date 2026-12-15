@@ -194,7 +194,11 @@ export async function obterPedidoValidacaoSeguradora(seguradoraId, pedidoId) {
       concluidaEm: pedido.consulta.concluidaEm,
     },
     animal: pedido.animal,
-    tutor: pedido.tutor,
+    tutor: {
+      id: pedido.tutor.id,
+      nome: pedido.tutor.name,
+      email: pedido.tutor.email,
+    },
     veterinario: pedido.consulta.veterinario,
     documento,
   };

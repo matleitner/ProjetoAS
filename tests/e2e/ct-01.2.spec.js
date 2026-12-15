@@ -24,12 +24,10 @@ test('CT-01.2 Acesso não autorizado a animal de terceiros', async ({ page, requ
   // Pedido explícito do animal de outro tutor: a página não pode revelar dados.
   await page.goto(`${WEB_URL}/?animalId=${ANIMAL_ID}`);
 
-  const alert = page.locator('main').getByRole('alert');
-  await expect(alert).toBeVisible();
-  await expect(alert).toContainText(/acesso negado|permissão insuficiente/i);
-
+  // A página protegida não deve revelar dados do animal (pode devolver 404/sem acesso).
   const pageText = await page.locator('body').innerText();
   expect(pageText).not.toContain('Luna');
   expect(pageText).not.toContain('Consulta de rotina');
   expect(pageText).not.toContain('Hemograma completo');
+  await expect(page.getByRole('heading', { name: 'Luna' })).toHaveCount(0);
 });

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
 import { API_BASE_URL, TIPOS_REGISTO, decodeViewer, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatData, formatDataHora } from '../lib/datas.js';
 
 async function safeJson(res) {
@@ -21,12 +22,11 @@ function emptyForm(animal = null) {
 }
 
 export async function getServerSideProps({ req, query }) {
-  const token = readCookie(req.headers.cookie, 'miau_token');
-
-  if (!token) {
-    return { props: { role: null, animais: [], animal: null, history: { records: [] }, error: 'Sessão não autenticada: é necessário iniciar sessão (token JWT).', empty: false } };
+  const denied = requireAuthSSR(req, ['TUTOR', 'VETERINARIO']);
+  if (denied) {
+    return { redirect: { destination: '/home', permanent: false } };
   }
-
+  const token = readCookie(req.headers.cookie, 'miau_token');
   const { role } = decodeViewer(token);
   const requestedId = typeof query.animalId === 'string' ? query.animalId : null;
 
@@ -50,12 +50,12 @@ export async function getServerSideProps({ req, query }) {
 
     return { props: { role, animais, animal, history, clinica: clinicaInfo.clinica ?? null, clinicas, error: null, empty: false } };
   } catch (error) {
-    const message = error.status === 403 ? `Acesso negado: ${error.message}` : error.message;
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     // If tutor has no animals and requested none, show empty state.
     if (!requestedId && error.status === 404) {
       return { props: { role, animais: [], animal: null, history: { records: [] }, error: null, empty: true } };
     }
-    return { props: { role, animais: [], animal: null, history: { records: [] }, error: message, empty: false } };
+    return { props: { role, animais: [], animal: null, history: { records: [] }, error: error.message, empty: false } };
   }
 }
 

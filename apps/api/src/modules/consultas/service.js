@@ -95,7 +95,10 @@ export async function listConsultas(tutorId, filters = {}) {
     findBookedConsultas(tutorId, filters),
   ]);
 
-  return [...slots, ...booked];
+  const now = Date.now();
+  const futureSlots = slots.filter((slot) => Date.parse(slot.dataHora) > now);
+
+  return [...futureSlots, ...booked];
 }
 
 export async function createConsulta(tutorId, body) {
@@ -170,6 +173,9 @@ export async function concluirConsulta({ role, veterinarioId, consultaId, observ
   }
   if (consulta.estado === 'CONCLUIDA') {
     throw new ConflictError('A consulta já se encontra concluída.');
+  }
+  if (Date.parse(consulta.data_hora) > Date.now()) {
+    throw new ConflictError('A consulta ainda não ocorreu e não pode ser concluída antes da data agendada.');
   }
 
   const concluidaEm = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');

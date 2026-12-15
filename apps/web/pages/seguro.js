@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora } from '../lib/datas.js';
 
 async function safeJson(res) {
@@ -7,10 +8,9 @@ async function safeJson(res) {
 }
 
 export async function getServerSideProps({ req }) {
+  const denied = requireAuthSSR(req, ['TUTOR']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { initial: null, seguradoras: [], consultas: [], error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
-  }
   try {
     const [perfil, seguradoras, animais] = await Promise.all([
       fetchApi('/api/v1/tutores/me/seguro', token),
@@ -26,6 +26,7 @@ export async function getServerSideProps({ req }) {
     const enriquecidas = consultas.map((c) => ({ ...c, animalName: byId.get(c.animalId) || c.animalId }));
     return { props: { initial: perfil, seguradoras, consultas: enriquecidas, error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { initial: null, seguradoras: [], consultas: [], error: error.message } };
   }
 }

@@ -155,7 +155,7 @@ test('CT-09.6b UI — tutor não acede à página Inbox Seguradora (erro)', asyn
   const token = makeToken(ANA);
   await page.context().addCookies([{ name: 'miau_token', value: token, url: WEB_URL }]);
   await page.goto(`${WEB_URL}/seguradora`);
-  // A página SSR vai falhar (403 da API) e mostrar erro de sessão
-  await expect(page.getByRole('heading', { name: 'MIAU — Inbox Seguradora' })).toBeVisible();
-  await expect(page.locator('main p[role="alert"]')).toContainText(/autenticada|seguradora/i);
+  // Página protegida: não deve expor a inbox a um papel sem acesso.
+  await expect(page.getByRole('heading', { name: 'MIAU — Inbox Seguradora' })).toHaveCount(0);
+  await expect(page.locator('body')).toContainText(/404|This page could not be found|não encontrada/i);
 });

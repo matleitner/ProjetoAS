@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { API_BASE_URL, fetchAnimais, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { diaLisboa, formatDataHora, formatDiaSemana, formatHora } from '../lib/datas.js';
 
 const MOTIVO_PADRAO = 'Consulta de rotina';
@@ -13,10 +14,9 @@ async function fetchSlotsLivres(token, animalId) {
 }
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['TUTOR']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { animais: [], slots: [], selectedAnimalId: null, clinica: null, error: 'Sessão não autenticada: é necessário iniciar sessão como tutor.' } };
-  }
 
   let animais = [];
   try {
@@ -32,6 +32,7 @@ export async function getServerSideProps({ req, query }) {
     ]);
     return { props: { animais, slots, selectedAnimalId: selected.id, clinica: clinicaInfo.clinica ?? null, error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { animais, slots: [], selectedAnimalId: animais[0]?.id ?? null, clinica: null, error: error.message } };
   }
 }
@@ -92,8 +93,12 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
   const [conflict, setConflict] = useState(null);
   const [message, setMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [vetFiltro, setVetFiltro] = useState('');
 
   const animal = animais.find((item) => item.id === animalId);
+  const vetsDisponiveis = [...new Map(availableSlots.map((s) => [s.veterinarioId, { id: s.veterinarioId, nome: s.veterinarioNome }])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  const slotsFiltrados = vetFiltro ? availableSlots.filter((s) => s.veterinarioId === vetFiltro) : availableSlots;
   const escolhido = availableSlots.find((slot) => slotKey(slot) === selected);
 
   function escolher(key) {
@@ -105,6 +110,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
   async function handleAnimalChange(nextAnimalId) {
     setAnimalId(nextAnimalId);
     setSelected('');
+    setVetFiltro('');
     setConflict(null);
     setMessage(null);
     const token = readCookie(document.cookie, 'miau_token');
@@ -236,12 +242,21 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
 
           <section className="card">
             <h2 id="horarios"><span className="step">2</span> Horário</h2>
+            {vetsDisponiveis.length > 1 && (
+              <div className="field" style={{ marginBottom: 12 }}>
+                <label htmlFor="vet-filtro">Veterinário</label>
+                <select id="vet-filtro" value={vetFiltro} onChange={(e) => { setVetFiltro(e.target.value); setSelected(''); }}>
+                  <option value="">Todos os veterinários</option>
+                  {vetsDisponiveis.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                </select>
+              </div>
+            )}
             {conflict && (
               <div data-testid="conflito-horario" className="conflict-box">
                 <p role="alert">{conflict}</p>
                 <p className="meta">Escolha um dos horários alternativos:</p>
                 <ul className="conflict-alternatives">
-                  {availableSlots.slice(0, 4).map((slot) => (
+                  {slotsFiltrados.slice(0, 4).map((slot) => (
                     <li key={slotKey(slot)}>
                       <button type="button" className="link-button" onClick={() => escolher(slotKey(slot))}>
                         {formatDataHora(slot.dataHora)} — {slot.veterinarioNome}
@@ -251,7 +266,7 @@ export default function ConsultasPage({ animais, slots, selectedAnimalId, clinic
                 </ul>
               </div>
             )}
-            <SlotPicker slots={availableSlots} selected={selected} onSelect={escolher} labelledBy="horarios" />
+            <SlotPicker slots={slotsFiltrados} selected={selected} onSelect={escolher} labelledBy="horarios" />
           </section>
 
           <section className="card">

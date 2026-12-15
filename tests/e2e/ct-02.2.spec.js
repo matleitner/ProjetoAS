@@ -5,8 +5,8 @@ import {
 
 // Milo, animal do tutor Bruno (OTHER_TUTOR_ID) no seed.
 const OUTRO_ANIMAL_ID = '22222222-2222-4222-8222-222222222222';
-const SLOT_DISPUTADO = '2026-12-13T15:00:00Z';
-const SLOT_SOBREPOSTO = '2026-12-13T15:15:00Z';
+const SLOT_DISPUTADO = '2027-01-13T15:00:00Z';
+const SLOT_SOBREPOSTO = '2027-01-13T15:15:00Z';
 // SRS CT-02.2: "O sistema informa que o horário já não está disponível".
 const MENSAGEM_SRS = /já não está disponível/i;
 

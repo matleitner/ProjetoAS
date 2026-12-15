@@ -1,19 +1,17 @@
 import { useState } from 'react';
-import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
+import { API_BASE_URL, fetchApi, readCookie } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora, inputLocalParaIso } from '../lib/datas.js';
 
 export async function getServerSideProps({ req }) {
+  const denied = requireAuthSSR(req, ['VETERINARIO']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
-  if (!token) {
-    return { props: { token: null, items: [], error: 'Sessão não autenticada: é necessário iniciar sessão como veterinário.' } };
-  }
-  if (decodeViewer(token).role !== 'VETERINARIO') {
-    return { props: { token: null, items: [], error: 'A gestão de disponibilidades está disponível apenas para médicos veterinários.' } };
-  }
   try {
     const items = await fetchApi('/api/v1/veterinarios/me/disponibilidades', token);
     return { props: { token, items, error: null } };
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { token, items: [], error: error.message } };
   }
 }

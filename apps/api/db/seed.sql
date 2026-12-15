@@ -60,15 +60,15 @@ INSERT INTO veterinarios (id, clinica_id, name, email, password_hash, ativo) VAL
   ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'c1c1c1c1-0000-4000-8000-000000000002', 'Dr. Pedro', 'pedro.vet@miau.pt', 'scrypt$9b7d3a4bc2dcba15005d819d0b3fd6dd$18d921b912e1c3520884fc733f6294626619e29d1a7fb2dd948b7722a78632294ac819107cefb216e2f61a0cfc9b4a24e1223768799a07eec09e6590429d64b6', 1);
 
 INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
-  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-10 09:00:00'),
-  ('ffffffff-ffff-4fff-8fff-ffffffffffff', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-10 10:00:00'),
-  ('01010101-0101-4101-8101-010101010101', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '2026-12-11 11:00:00'),
-  ('02020202-0202-4202-8202-020202020202', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-11 09:00:00'),
-  ('03030303-0303-4303-8303-030303030303', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '2026-12-12 14:00:00'),
-  ('04040404-0404-4404-8404-040404040404', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:00:00'),
-  ('05050505-0505-4505-8505-050505050505', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2026-12-13 15:15:00'),
-  ('06060606-0606-4606-8606-060606060606', 'e1e1e1e1-eeee-4eee-8eee-eeeeeeeeeee1', '2026-12-10 11:00:00'),
-  ('07070707-0707-4707-8707-070707070707', 'e1e1e1e1-eeee-4eee-8eee-eeeeeeeeeee1', '2026-12-12 10:00:00');
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2027-01-10 09:00:00'),
+  ('ffffffff-ffff-4fff-8fff-ffffffffffff', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2027-01-10 10:00:00'),
+  ('01010101-0101-4101-8101-010101010101', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '2027-01-11 11:00:00'),
+  ('02020202-0202-4202-8202-020202020202', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2027-01-11 09:00:00'),
+  ('03030303-0303-4303-8303-030303030303', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '2027-01-12 14:00:00'),
+  ('04040404-0404-4404-8404-040404040404', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2027-01-13 15:00:00'),
+  ('05050505-0505-4505-8505-050505050505', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', '2027-01-13 15:15:00'),
+  ('06060606-0606-4606-8606-060606060606', 'e1e1e1e1-eeee-4eee-8eee-eeeeeeeeeee1', '2027-01-10 11:00:00'),
+  ('07070707-0707-4707-8707-070707070707', 'e1e1e1e1-eeee-4eee-8eee-eeeeeeeeeee1', '2027-01-12 10:00:00');
 
 
 -- Consultas já marcadas (agenda dos veterinários). Horários fora das
@@ -76,7 +76,7 @@ INSERT INTO disponibilidades (id, veterinario_id, data_hora) VALUES
 INSERT INTO consultas (id, disponibilidade_id, animal_id, veterinario_id, tutor_id, data_hora, motivo) VALUES
   ('c0c0c0c1-0000-4000-8000-000000000001', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-09 16:00:00', 'Reavaliação pós-internamento'),
   ('c0c0c0c1-0000-4000-8000-000000000002', NULL, '22222222-2222-4222-8222-222222222222', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-15 10:30:00', 'Consulta de acompanhamento'),
-  ('c0c0c0c1-0000-4000-8000-000000000003', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-22 14:00:00', 'Vacinação'),
+  ('c0c0c0c1-0000-4000-8000-000000000003', NULL, '11111111-1111-4111-8111-111111111111', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '2026-12-14 14:00:00', 'Vacinação'),
   ('c0c0c0c1-0000-4000-8000-000000000004', NULL, '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '2026-12-17 09:30:00', 'Análises de rotina');
 
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
+import { requireAuthSSR } from '../lib/guard.js';
 import { formatDataHora } from '../lib/datas.js';
 import GraficoTelemetria from '../components/GraficoTelemetria.js';
 
@@ -43,13 +44,17 @@ async function fetchFromApi(path, token) {
     } catch {
       // Mantém a mensagem genérica quando o corpo não é JSON.
     }
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
   }
 
   return response.json();
 }
 
 export async function getServerSideProps({ req, query }) {
+  const denied = requireAuthSSR(req, ['TUTOR', 'VETERINARIO']);
+  if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
 
   if (!token) {
