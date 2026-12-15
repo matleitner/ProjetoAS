@@ -10,7 +10,7 @@ Aceite (v1.1).
 
 ## Contexto
 
-O MIAU é entregue em slices verticais (UC-XX.Sn), cada um com um cenário WHEN/THEN na spec OpenSpec e um caso de teste (CT-XX.n). A stack (ADR-001) inclui Playwright, e a fronteira é a API REST (ADR-003). O CR-01 exige uma estratégia de teste formal e um pipeline que a execute.
+O MIAU é entregue em slices verticais (UC-XX.Sn), cada um com um cenário WHEN/THEN na spec OpenSpec e um caso de teste (CT-XX.n). A stack (ADR-001) inclui Playwright, e a fronteira é a API REST (ADR-003). O projeto precisa de uma estratégia de teste formal e de um pipeline que a execute.
 
 ## Decisão
 
