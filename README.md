@@ -38,6 +38,23 @@ npm run dev:api               # http://127.0.0.1:4000 (API /api/v1)
 npm run dev:web               # http://127.0.0.1:3000 (Web)
 ```
 
+## HTTPS (TLS 1.3, RNF-01)
+
+Opcional. Um proxy local serve a web em `https://127.0.0.1:3443` e a API em `https://127.0.0.1:4443`, só com TLS 1.3. Num alojamento, este papel é do fornecedor.
+
+```bash
+# uma vez: certificado auto-assinado (fica em .certs/, fora do git)
+mkdir -p .certs && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" \
+  -keyout .certs/key.pem -out .certs/cert.pem
+
+WEB_ORIGIN=https://127.0.0.1:3443 npm run dev:api
+API_BASE_URL=http://127.0.0.1:4000 NEXT_PUBLIC_API_BASE_URL=https://127.0.0.1:4443 npm run dev:web
+npm run tls
+```
+
+O browser avisa que o certificado é auto-assinado: abrir `https://127.0.0.1:4443` uma vez e aceitar, depois abrir `https://127.0.0.1:3443`.
+
 ## Login / cookie `miau_token` (desenvolvimento)
 
 A web lê o JWT do cookie `miau_token` (definido para `http://127.0.0.1:3000`).

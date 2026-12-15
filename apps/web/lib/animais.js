@@ -1,4 +1,6 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
+// No servidor, API_BASE_URL fala com a API por dentro; o browser usa o endereço público (HTTPS).
+export const API_BASE_URL = (typeof window === 'undefined' && process.env.API_BASE_URL)
+  || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:4000';
 
 export function readCookie(cookieHeader, name) {
   if (!cookieHeader) return null;
