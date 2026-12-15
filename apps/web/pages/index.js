@@ -293,6 +293,20 @@ function AnimaisPage({ role = null, animais = [], animal, history, clinica = nul
       <section aria-labelledby="perfil-do-animal" className="card">
         <h2 id="perfil-do-animal">Perfil do animal</h2>
         <h3>{animal.name}</h3>
+        {isVet && (() => {
+          // CR-01: o veterinário lê qualquer animal; escrever no passaporte exige consulta concluída.
+          const resumo = animais.find((item) => item.id === animal.id);
+          return (
+            <>
+              <p className="meta" data-testid="tutor-do-animal">Tutor: {resumo?.tutorName || '—'}</p>
+              <p className="meta" data-testid="permissao-passaporte">
+                {resumo?.podeRegistarPassaporte
+                  ? 'Pode registar entradas no passaporte clínico deste animal.'
+                  : 'Só leitura: para registar entradas no passaporte clínico é necessária uma consulta anterior com este animal.'}
+              </p>
+            </>
+          );
+        })()}
         <dl>
           <dt>Espécie</dt>
           <dd>{animal.species || '—'}</dd>

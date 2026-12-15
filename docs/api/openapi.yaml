@@ -321,9 +321,10 @@ paths:
       summary: Listar os animais visíveis para o utilizador autenticado
       description: >-
         TUTOR: devolve apenas os animais associados à sua conta (BR-01).
-        VETERINARIO: devolve todos os animais, com o nome do tutor e a
-        indicação de associação ao veterinário (necessária para atualizar o
-        passaporte clínico). Permite aos clientes apresentar e selecionar
+        VETERINARIO: devolve todos os animais (só leitura, CR-01), com o nome do
+        tutor, a associação pela clínica (monitorização e boletim) e
+        podeRegistarPassaporte (se tem uma consulta concluída com o animal,
+        condição para escrever no passaporte clínico). Permite aos clientes apresentar e selecionar
         animais sem conhecerem identificadores à partida. Sem animais
         visíveis, a lista vem vazia.
       operationId: listTutorAnimals
@@ -405,7 +406,8 @@ paths:
       description: >-
         Consulta os dados de identificação e a informação clínica disponível de
         um animal associado à conta do tutor autenticado (UC-01.S1 / UC-01.S2).
-        Médicos veterinários podem consultar qualquer animal.
+        Médicos veterinários podem consultar, só em leitura,
+        qualquer animal (CR-01, CT-01.3).
       operationId: getAnimalDetails
       security:
         - bearerAuth: []
@@ -579,7 +581,8 @@ paths:
       description: >-
         Consulta o histórico clínico do animal (consultas, exames e outros
         registos) para um tutor autenticado associado ao animal (UC-01.S1 / UC-01.S2).
-        Médicos veterinários podem consultar o histórico de qualquer animal; é
+        Médicos veterinários podem consultar, só em leitura, o histórico de
+        qualquer animal (CR-01, CT-01.3); é
         também a leitura do passaporte clínico.
       operationId: getAnimalClinicalHistory
       security:
@@ -717,7 +720,8 @@ paths:
       summary: Registar entrada no passaporte clínico do animal
       description: >-
         Regista uma nova entrada no passaporte clínico digital de um animal
-        (UC-06.S1, CT-06.1, BR-01, BR-03). Apenas médicos veterinários autenticados.
+        (UC-06.S1, CT-06.1, BR-01, BR-03). Apenas médicos veterinários autenticados
+        que já tiveram uma consulta concluída com o animal (CR-01, CT-06.3).
       operationId: createPassaporteClinicoEntry
       security:
         - bearerAuth: []
@@ -755,7 +759,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Sem permissão (não VETERINARIO ou sem associação).
+          description: 'Sem permissão: não é VETERINARIO, ou não tem nenhuma consulta concluída com o animal (CR-01, BR-01).'
           content:
             application/json:
               schema:
@@ -2320,9 +2324,10 @@ paths:
           description: Apenas para VETERINARIO.
         associado:
           type: boolean
-          description: >-
-            Apenas para VETERINARIO: se o veterinário está associado ao animal
-            (pode atualizar o passaporte clínico).
+          description: 'Apenas para VETERINARIO: se o veterinário pertence à clínica do animal (monitorização e boletim, UC-09.S5).'
+        podeRegistarPassaporte:
+          type: boolean
+          description: 'Apenas para VETERINARIO: se tem uma consulta concluída com o animal, condição para registar entradas no passaporte clínico (CR-01).'
     AgendaConsulta:
       type: object
       required:

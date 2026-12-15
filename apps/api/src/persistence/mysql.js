@@ -78,13 +78,34 @@ export async function findAllAnimalsForVeterinario(veterinarioId) {
               SELECT 1 FROM animal_clinicas ac
               JOIN veterinarios v ON v.clinica_id = ac.clinica_id
               WHERE ac.animal_id = a.id AND v.id = ?
-            ) AS associado
+            ) AS associado,
+            EXISTS (
+              SELECT 1 FROM consultas c
+               WHERE c.animal_id = a.id AND c.veterinario_id = ? AND c.estado = 'CONCLUIDA'
+            ) AS podeRegistarPassaporte
        FROM animals a
       ORDER BY a.name`,
-    [veterinarioId],
+    [veterinarioId, veterinarioId],
   );
 
-  return rows.map((row) => ({ ...row, associado: Boolean(row.associado) }));
+  return rows.map((row) => ({
+    ...row,
+    associado: Boolean(row.associado),
+    podeRegistarPassaporte: Boolean(row.podeRegistarPassaporte),
+  }));
+}
+
+// CR-01: o veterinário "teve consulta" com o animal se tem com ele uma consulta concluída (UC-02.S3).
+export async function hasConsultaConcluida(veterinarioId, animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT 1
+       FROM consultas
+      WHERE veterinario_id = ? AND animal_id = ? AND estado = 'CONCLUIDA'
+      LIMIT 1`,
+    [veterinarioId, animalId],
+  );
+
+  return rows.length > 0;
 }
 
 export async function findConsultasForVeterinario(veterinarioId, { de, ate } = {}) {

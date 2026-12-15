@@ -31,7 +31,7 @@ export async function getServerSideProps({ req, query }) {
         animais,
         animal: { ...animal, tutorName: resumo?.tutorName ?? null },
         records: history.records,
-        canEdit: role === 'VETERINARIO' && Boolean(resumo?.associado),
+        canEdit: role === 'VETERINARIO' && Boolean(resumo?.podeRegistarPassaporte),
         defaultDate: paraInputLocal(new Date()),
         error: null,
       },
@@ -176,7 +176,7 @@ export default function PassaporteClinicoPage({ token, role, animais = [], anima
 
       {canEdit && <EntradaForm token={token} animal={animal} defaultDate={defaultDate} onCreated={(entry) => setEntries((prev) => [...prev, entry])} />}
       {isVet && !canEdit && (
-        <p className="meta card">Só pode consultar este passaporte: para registar entradas tem de estar associado a {animal.name}.</p>
+        <p className="meta card" data-testid="passaporte-sem-permissao">Só pode consultar este passaporte: para registar entradas é necessária uma consulta anterior com {animal.name}.</p>
       )}
 
       <section className="card" aria-labelledby="entradas">
