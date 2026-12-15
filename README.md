@@ -38,6 +38,23 @@ npm run dev:api               # http://127.0.0.1:4000 (API /api/v1)
 npm run dev:web               # http://127.0.0.1:3000 (Web)
 ```
 
+## HTTPS (TLS 1.3, RNF-01)
+
+Opcional. Um proxy local serve a web em `https://127.0.0.1:3443` e a API em `https://127.0.0.1:4443`, só com TLS 1.3. Num alojamento, este papel é do fornecedor.
+
+```bash
+# uma vez: certificado auto-assinado (fica em .certs/, fora do git)
+mkdir -p .certs && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" \
+  -keyout .certs/key.pem -out .certs/cert.pem
+
+WEB_ORIGIN=https://127.0.0.1:3443 npm run dev:api
+API_BASE_URL=http://127.0.0.1:4000 NEXT_PUBLIC_API_BASE_URL=https://127.0.0.1:4443 npm run dev:web
+npm run tls
+```
+
+O browser avisa que o certificado é auto-assinado: abrir `https://127.0.0.1:4443` uma vez e aceitar, depois abrir `https://127.0.0.1:3443`.
+
 ## Login / cookie `miau_token` (desenvolvimento)
 
 A web lê o JWT do cookie `miau_token` (definido para `http://127.0.0.1:3000`).
@@ -84,25 +101,7 @@ Depois de gerar, copia o token (linha `eyJ...`) e define o cookie:
 
 > Nota: o papel SEGURADORA está modelado no backend (JWT com `role: 'SEGURADORA'`). A página `/login` inclui perfis de seguradora (PetSeguro, AnimalCare) que podem aceder à área `/seguradora` (Inbox Seguradora) para listar pedidos de validação, ver dossiês, descarregar PDFs e registar decisões (ACEITE/RECUSADA).
 
-## Estado dos épicos
 
-| UC | Slice | CT | Teste E2E |
-|----|-------|----|-----------|
-| UC-01 Histórico clínico / restrição de acesso | S1, S2 | CT-01.1, CT-01.2 | `ct-01.*.spec.js` |
-| UC-02 Marcar consulta / conflito de horário | S1, S2 | CT-02.1, CT-02.2 | `ct-02.*.spec.js` |
-| UC-03 Monitorizar parâmetros vitais (2.º épico) | S1, S2 | CT-03.1, CT-03.2 | `ct-03.*.spec.js` |
-| UC-04 Estado de internamento | S1 | CT-04.1 | `ct-04.1.spec.js` |
-| UC-06 Atualizar passaporte clínico | S1, S2 | CT-06.1, CT-06.2 | `ct-06.*.spec.js` |
-| UC-07 Enviar boletim de internamento | S1, S2 | CT-07.1, CT-07.2 | `ct-07.*.spec.js` |
-| UC-08 Configurar limites de alerta | S1, S2 | CT-08.1, CT-08.2 | `ct-08.*.spec.js` |
-| UC-09 Gestão de contas e acesso / administração de veterinários | S1, S2 | CT-09.1, CT-09.2, CT-09.3 | `ct-09.*.spec.js` |
-| UC-09 Inbox da seguradora (validação de consultas) | S4 | CT-09.1 a CT-09.6 | `ct-09.seguradora.spec.js` |
-| UC-09 Clínica associada / disponibilidades | S5 | CT-09.S5.1-4 | `ct-09.s5.spec.js` |
-
-O UC-03.S2 usa os limites configurados no UC-08 (por defeito, temperatura máx. 39.0 °C).
-UC-09.S2 (CT-09.3): conta ADMIN default no seed; veterinários criados/geridos por ADMIN (sem registo público de veterinário); login por credenciais via API.
-UC-09.S5: o tutor associa uma clínica/estabelecimento ao animal (`/`); cada clínica tem médicos com horários. O médico gere disponibilidades (`/disponibilidades`) e a marcação (`/consultas`) mostra apenas médicos/horários da clínica associada (BR-02 preservado).
-Estratégia de teste: `docs/adr/ADR-002-estrategia-teste.md`. CI: `.github/workflows/tests.yml`.
 
 ## Testes E2E (Playwright)
 
