@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fetchAnimais, pickAnimal } from '../lib/animais.js';
+import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { requireAuthSSR } from '../lib/guard.js';
 import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { formatDataHora } from '../lib/datas.js';

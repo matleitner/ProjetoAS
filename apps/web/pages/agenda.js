@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
-import { API_BASE_URL, decodeViewer, fetchApi, readCookie } from '../lib/animais.js';
+import { API_BASE_URL, fetchApi, readCookie } from '../lib/animais.js';
 import { requireAuthSSR } from '../lib/guard.js';
 import { diaLisboa, formatData, formatHora } from '../lib/datas.js';
 
