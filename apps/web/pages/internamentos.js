@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { fetchAnimais, fetchApi, pickAnimal, readCookie } from '../lib/animais.js';
 import { requireAuthSSR } from '../lib/guard.js';
-import { formatDataHora } from '../lib/datas.js';
+import { formatData, formatDataHora } from '../lib/datas.js';
 
 const ESTADOS = {
   internado: { label: 'Internado', tom: 'warn' },
@@ -13,7 +13,7 @@ export async function getServerSideProps({ req, query }) {
   if (denied) return denied;
   const token = readCookie(req.headers.cookie, 'miau_token');
   const requestedId = typeof query.animalId === 'string' ? query.animalId : null;
-  const vazio = { animais: [], animalId: null, internamento: null, naoInternado: false };
+  const vazio = { animais: [], animalId: null, internamento: null, naoInternado: false, boletins: null, boletinsErro: null };
 
   let animais = [];
   let animalId = null;
@@ -24,12 +24,18 @@ export async function getServerSideProps({ req, query }) {
       return { props: { ...vazio, animais, error: 'Não existem animais associados a esta conta.' } };
     }
 
-    const internamento = await fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/internamento`, token);
-    return { props: { animais, animalId, internamento, naoInternado: false, error: null } };
+    // UC-07.S3: os boletins vêm em paralelo; uma falha neles não esconde o internamento.
+    const [internamento, boletinsResultado] = await Promise.all([
+      fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/internamento`, token),
+      fetchApi(`/api/v1/animais/${encodeURIComponent(animalId)}/internamento/boletins`, token)
+        .then((lista) => ({ boletins: lista.boletins, boletinsErro: null }))
+        .catch((erro) => ({ boletins: null, boletinsErro: erro.message || 'Não foi possível carregar os boletins.' })),
+    ]);
+    return { props: { animais, animalId, internamento, naoInternado: false, error: null, ...boletinsResultado } };
   } catch (error) {
     // 404: o animal existe e é do tutor, só não tem internamento — não é um erro.
     if (error.status === 404 && animalId) {
-      return { props: { animais, animalId, internamento: null, naoInternado: true, error: null } };
+      return { props: { ...vazio, animais, animalId, naoInternado: true, error: null } };
     }
     if (error.status === 401 || error.status === 403) return { notFound: true };
     return { props: { ...vazio, animais, animalId, error: error.message } };
@@ -45,7 +51,39 @@ function SinalVital({ testId, label, valor, unidade }) {
   );
 }
 
-export default function InternamentosPage({ animais, animalId, internamento, naoInternado, error }) {
+function leituraMaisRecente(parametros = []) {
+  return parametros.reduce((maisRecente, leitura) => (
+    !maisRecente || leitura.recolhidaEm > maisRecente.recolhidaEm ? leitura : maisRecente
+  ), null);
+}
+
+// Vista do tutor (UC-07.S3): sem o estado de envio nem a lista de leituras.
+function BoletimDiario({ boletim }) {
+  const resumo = boletim.resumo ?? {};
+  const leitura = leituraMaisRecente(resumo.parametrosDoDia);
+  const estado = resumo.estado ? (ESTADOS[resumo.estado]?.label ?? resumo.estado) : null;
+  return (
+    <li data-testid="boletim-diario" className="card" style={{ marginBottom: 12 }}>
+      <h3 style={{ marginBottom: 4 }}>
+        Boletim de <time data-testid="boletim-diario-data" dateTime={boletim.dataBoletim}>{formatData(boletim.dataBoletim)}</time>
+      </h3>
+      {estado && (
+        <p className="meta" data-testid="boletim-diario-internamento">
+          {estado}{resumo.responsavel && <> · {resumo.responsavel}</>}
+        </p>
+      )}
+      <p data-testid="boletim-diario-notas">{resumo.notas ? resumo.notas : <span className="meta">Sem notas do veterinário.</span>}</p>
+      {leitura && (
+        <p className="meta" data-testid="boletim-diario-sinais">
+          Sinais vitais em <time dateTime={leitura.recolhidaEm}>{formatDataHora(leitura.recolhidaEm)}</time>:{' '}
+          {leitura.temperatura} °C · {leitura.frequenciaCardiaca} bpm · {leitura.frequenciaRespiratoria} rpm
+        </p>
+      )}
+    </li>
+  );
+}
+
+export default function InternamentosPage({ animais, animalId, internamento, naoInternado, error, boletins = null, boletinsErro = null }) {
   const animal = animais.find((item) => item.id === animalId);
   const estado = internamento ? (ESTADOS[internamento.estadoAtual] ?? { label: internamento.estadoAtual, tom: 'neutral' }) : null;
   const telemetria = internamento?.telemetriaMaisRecente;
@@ -154,6 +192,17 @@ export default function InternamentosPage({ animais, animalId, internamento, nao
                   </li>
                 ))}
               </ol>
+            )}
+          </section>
+
+          <section className="card" aria-labelledby="boletins-diarios" data-testid="boletins-diarios">
+            <h2 id="boletins-diarios">Boletins diários</h2>
+            {boletinsErro && <p role="alert">{boletinsErro}</p>}
+            {boletins && boletins.length === 0 && <p className="meta">Ainda não há boletins para este internamento.</p>}
+            {boletins && boletins.length > 0 && (
+              <ul className="clean">
+                {boletins.map((boletim) => <BoletimDiario key={boletim.boletimId} boletim={boletim} />)}
+              </ul>
             )}
           </section>
         </>

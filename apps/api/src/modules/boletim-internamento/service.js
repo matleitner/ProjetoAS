@@ -5,8 +5,10 @@ import {
   findEvolucaoInternamento,
   findInternamentoByAnimal,
   findTutorByAnimalId,
+  hasTutorAnimalAssociation,
   hasVeterinarioAnimalAssociation,
   insertBoletim,
+  listBoletinsByAnimal,
 } from '../../persistence/mysql.js';
 import { ForbiddenError, NotFoundError } from '../animais/service.js';
 
@@ -89,4 +91,20 @@ export async function enviarBoletimDiario({ role, veterinarioId, animalId, dataB
     status,
     resumo,
   };
+}
+
+// UC-07.S3: o tutor associado consulta os boletins do seu animal (BR-01).
+export async function listarBoletinsTutor({ role, tutorId, animalId }) {
+  if (role !== 'TUTOR') {
+    throw new ForbiddenError('Apenas o tutor associado pode consultar os boletins.');
+  }
+
+  const animal = await findAnimalById(animalId);
+  if (!animal) throw new NotFoundError('Animal não encontrado.');
+
+  if (!(await hasTutorAnimalAssociation(tutorId, animalId))) {
+    throw new ForbiddenError('Permissão insuficiente para aceder a este animal.');
+  }
+
+  return { animalId, boletins: await listBoletinsByAnimal(animalId) };
 }

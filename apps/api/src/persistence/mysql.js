@@ -809,6 +809,36 @@ export async function insertBoletim({ animalId, tutorId, dataBoletim, estado, re
   return { id, animalId, tutorId, dataBoletim, estado, resumo };
 }
 
+function parseResumo(valor) {
+  if (valor === null || valor === undefined) return {};
+  if (typeof valor === 'object') return valor; // o mysql2 já interpreta colunas JSON
+  try {
+    return JSON.parse(valor);
+  } catch {
+    return {};
+  }
+}
+
+// UC-07.S3: boletins do animal, do mais recente para o mais antigo (BoletimResponse).
+export async function listBoletinsByAnimal(animalId) {
+  const [rows] = await getPool().execute(
+    `SELECT id, animal_id, tutor_id, DATE_FORMAT(data_boletim, '%Y-%m-%d') AS data_boletim, estado, resumo
+       FROM boletins
+      WHERE animal_id = ?
+      ORDER BY data_boletim DESC, criado_em DESC`,
+    [animalId],
+  );
+
+  return rows.map((row) => ({
+    boletimId: row.id,
+    animalId: row.animal_id,
+    tutorId: row.tutor_id,
+    dataBoletim: row.data_boletim,
+    status: row.estado,
+    resumo: parseResumo(row.resumo),
+  }));
+}
+
 export async function listSeguradorasParceirasAtivas() {
   const [rows] = await getPool().execute(
     `SELECT id, nome, ativa
