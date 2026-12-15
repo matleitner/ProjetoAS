@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { fetchAnimais, pickAnimal } from '../lib/animais.js';
+import { API_BASE_URL, fetchAnimais, pickAnimal } from '../lib/animais.js';
 import { formatDataHora } from '../lib/datas.js';
 import GraficoTelemetria from '../components/GraficoTelemetria.js';
-
-const API_BASE_URL = process.env.API_BASE_URL ?? 'http://127.0.0.1:4000';
 
 const FOTO_COR_POR_ESPECIE = { Canino: '#d9ecee', Felino: '#f2ead8' };
 
