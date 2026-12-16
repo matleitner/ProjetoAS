@@ -42,7 +42,10 @@ export default function Layout({ children }) {
       <aside className={`sidebar${sidebarOpen ? ' open' : ' closed'}`} aria-hidden={!sidebarOpen}>
         <div className="sidebar-brand">
           <Link href="/home" className="brand" aria-label="MIAU início">
-            <img src="/miau-logo.png" alt="MIAU" className="brand-logo" width="519" height="232" />
+            <picture>
+              <source type="image/webp" srcSet="/miau-logo.webp" />
+              <img src="/miau-logo.png" alt="MIAU" className="brand-logo" width="300" height="134" />
+            </picture>
           </Link>
           <div className="brand-sub">Monitorize Internal<br />Animals Unit</div>
         </div>
