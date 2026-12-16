@@ -3,7 +3,7 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
-// Lint do CR-01 (ponto 2): corre no job `lint-build` do pipeline (`npm run lint`).
+// Lint do projeto: corre no job `lint-build` do pipeline (`npm run lint`).
 export default [
   {
     ignores: ['**/node_modules/**', '**/.next/**', 'out/**', 'test-results/**', 'playwright-report/**'],
